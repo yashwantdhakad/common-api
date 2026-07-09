@@ -1937,8 +1937,17 @@ under the License.
     <service name="getWorkEfforts" engine="groovy"
              location="component://common-api/groovyScripts/ManufacturingServices.groovy"
              invoke="getWorkEfforts" auth="true">
-        <description>Returns all work effort task definitions.</description>
+        <description>Returns work effort task definitions, optionally filtered by type/id/query.</description>
+        <attribute name="workEffortIds" type="String" mode="IN" optional="true"/>
+        <attribute name="workEffortTypeIds" type="String" mode="IN" optional="true"/>
+        <attribute name="queryString" type="String" mode="IN" optional="true"/>
+        <attribute name="page" type="Integer" mode="IN" optional="true"/>
+        <attribute name="size" type="Integer" mode="IN" optional="true"/>
+        <attribute name="pageSize" type="Integer" mode="IN" optional="true"/>
         <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+        <attribute name="documentList" type="List" mode="OUT" optional="true"/>
+        <attribute name="totalCount" type="Integer" mode="OUT" optional="true"/>
+        <attribute name="documentListCount" type="Integer" mode="OUT" optional="true"/>
     </service>
 
     <service name="createJobNote" engine="groovy"
