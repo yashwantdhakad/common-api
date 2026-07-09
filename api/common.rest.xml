@@ -1,0 +1,1389 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<api name="CommonApi" displayName="Common API" path="common" publish="true"
+     description="OFBiz-native common REST endpoints for lookups and customers."
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:noNamespaceSchemaLocation="https://ofbiz.apache.org/dtds/rest-api.xsd">
+    <resource name="Lookups" path="lookups" displayName="Lookups"
+              description="Allowlisted OFBiz reference-data lookups">
+        <operation verb="get" path="/{lookupName}" description="Get lookup values">
+            <service name="getLookupValues"/>
+        </operation>
+    </resource>
+
+    <resource name="Customers" path="customers" displayName="Customers"
+              description="Customer list and detail endpoints">
+        <operation verb="get" description="Get paged customer list">
+            <service name="getCustomers"/>
+        </operation>
+        <operation verb="post" description="Create a customer">
+            <service name="createCustomer"/>
+        </operation>
+        <operation verb="get" path="/{partyId}" description="Get customer detail">
+            <service name="getCustomer"/>
+        </operation>
+        <operation verb="put" path="/{partyId}" description="Update a customer">
+            <service name="updateCustomer"/>
+        </operation>
+    </resource>
+
+    <resource name="Products" path="products" displayName="Products"
+              description="Product list and detail endpoints">
+        <resource name="ProductContents" path="/{productId}/contents" displayName="Product Contents">
+            <operation verb="post" consumes="multipart/form-data" description="Upload a content attachment to a product">
+                <service name="addProductContent"/>
+            </operation>
+            <operation verb="get" path="/{contentId}" description="Download a product content attachment">
+                <service name="getProductContent"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get paged product list">
+            <service name="getProducts"/>
+        </operation>
+        <operation verb="post" description="Create a product">
+            <service name="createCustomProduct"/>
+        </operation>
+        <operation verb="get" path="/{productId}" description="Get product detail">
+            <service name="getCustomProduct"/>
+        </operation>
+        <operation verb="put" path="/{productId}" description="Update a product">
+            <service name="updateCustomProduct"/>
+        </operation>
+        <operation verb="delete" path="/{productId}" description="Delete a product">
+            <service name="deleteCustomProduct"/>
+        </operation>
+        <!-- Product Prices sub-resources -->
+        <operation verb="post" path="/{productId}/prices" description="Add a product price">
+            <service name="addProductPrice"/>
+        </operation>
+        <operation verb="put" path="/{productId}/prices/{productPriceId}" description="Update a product price">
+            <service name="updateCustomProductPrice"/>
+        </operation>
+        <operation verb="delete" path="/{productId}/prices/{productPriceId}" description="Delete a product price">
+            <service name="deleteCustomProductPrice"/>
+        </operation>
+        <!-- Product Shipping Config sub-resources -->
+        <operation verb="get" path="/{productId}/shipping-config" description="Get product shipping config">
+            <service name="getProductShippingConfig"/>
+        </operation>
+        <operation verb="put" path="/{productId}/shipping-config" description="Save product shipping config">
+            <service name="upsertProductShippingConfig"/>
+        </operation>
+        <!-- Product Categories sub-resource -->
+        <operation verb="post" path="/{productId}/categories" description="Add product to category">
+            <service name="addProductCategory"/>
+        </operation>
+        <operation verb="delete" path="/{productId}/categories/{productCategoryId}" description="Remove product from category">
+            <service name="deleteProductCategory"/>
+        </operation>
+        <!-- Product Assocs sub-resource -->
+        <operation verb="post" path="/{productId}/assocs" description="Create product association">
+            <service name="createCustomProductAssoc"/>
+        </operation>
+        <operation verb="post" path="/{productId}/features" description="Apply a feature to a product">
+            <service name="createProductFeatureApplication"/>
+        </operation>
+        <operation verb="put" path="/{productId}/features/{id}" description="Update a product feature application">
+            <service name="updateProductFeatureApplication"/>
+        </operation>
+        <operation verb="delete" path="/{productId}/features/{id}" description="Remove a feature from a product">
+            <service name="deleteProductFeatureApplication"/>
+        </operation>
+    </resource>
+
+    <resource name="Suppliers" path="suppliers" displayName="Suppliers"
+              description="Supplier list and detail endpoints">
+        <operation verb="get" description="Get paged supplier list">
+            <service name="getSuppliers"/>
+        </operation>
+        <operation verb="post" description="Create a supplier">
+            <service name="createSupplier"/>
+        </operation>
+        <operation verb="get" path="/{partyId}" description="Get supplier detail">
+            <service name="getSupplier"/>
+        </operation>
+        <operation verb="put" path="/{partyId}" description="Update a supplier">
+            <service name="updateSupplier"/>
+        </operation>
+    </resource>
+
+    <resource name="Parties" path="parties" displayName="Party Maintenance"
+              description="Shared customer and supplier contact, note, and role operations">
+        <resource name="PartyContents" path="/{partyId}/contents" displayName="Party Contents">
+            <operation verb="post" consumes="multipart/form-data" description="Upload a content attachment to a party">
+                <service name="addPartyContent"/>
+            </operation>
+            <operation verb="get" path="/{contentId}" description="Download a party content attachment">
+                <service name="getPartyContent"/>
+            </operation>
+        </resource>
+        <operation verb="post" path="/{partyId}/emails" description="Add a party email">
+            <service name="createCommonPartyEmail"/>
+        </operation>
+        <operation verb="put" path="/{partyId}/emails/{contactMechId}" description="Update a party email">
+            <service name="updateCommonPartyEmail"/>
+        </operation>
+        <operation verb="post" path="/{partyId}/phones" description="Add a party phone">
+            <service name="createCommonPartyPhone"/>
+        </operation>
+        <operation verb="put" path="/{partyId}/phones/{contactMechId}" description="Update a party phone">
+            <service name="updateCommonPartyPhone"/>
+        </operation>
+        <operation verb="post" path="/{partyId}/addresses" description="Add a party address">
+            <service name="createCommonPartyAddress"/>
+        </operation>
+        <operation verb="put" path="/{partyId}/addresses/{contactMechId}" description="Update a party address">
+            <service name="updateCommonPartyAddress"/>
+        </operation>
+        <operation verb="delete" path="/{partyId}/contacts/{contactMechId}" description="Delete a party contact mechanism">
+            <service name="deleteCommonPartyContact"/>
+        </operation>
+        <operation verb="post" path="/{partyId}/notes" description="Add a party note">
+            <service name="createCommonPartyNote"/>
+        </operation>
+        <operation verb="put" path="/{partyId}/notes/{noteId}" description="Update a party note">
+            <service name="updateCommonPartyNote"/>
+        </operation>
+        <operation verb="delete" path="/{partyId}/notes/{noteId}" description="Delete a party note">
+            <service name="deleteCommonPartyNote"/>
+        </operation>
+        <operation verb="post" path="/{partyId}/roles" description="Add a party role">
+            <service name="addCommonPartyRole"/>
+        </operation>
+        <operation verb="delete" path="/{partyId}/roles/{roleTypeId}" description="Delete a party role">
+            <service name="deleteCommonPartyRole"/>
+        </operation>
+    </resource>
+
+    <resource name="Returns" path="returns" displayName="Returns"
+              description="Full returns management endpoints">
+        <operation verb="get" description="List returns (paged)">
+            <service name="listCustomReturns"/>
+        </operation>
+        <operation verb="post" description="Create a return">
+            <service name="createCustomReturn"/>
+        </operation>
+        <operation verb="get" path="/order-candidates" description="Search orders eligible for return">
+            <service name="searchReturnOrderCandidates"/>
+        </operation>
+        <operation verb="get" path="/order-candidates/{orderId}" description="Get order detail for return creation">
+            <service name="getReturnOrderCandidate"/>
+        </operation>
+        <operation verb="get" path="/lookup/types" description="List return types">
+            <service name="listReturnTypes"/>
+        </operation>
+        <operation verb="get" path="/lookup/reasons" description="List return reasons">
+            <service name="listReturnReasons"/>
+        </operation>
+        <operation verb="get" path="/lookup/item-types" description="List return item types">
+            <service name="listReturnItemTypes"/>
+        </operation>
+        <operation verb="get" path="/{returnId}" description="Get return detail">
+            <service name="getCustomReturn"/>
+        </operation>
+        <operation verb="post" path="/{returnId}/accept" description="Accept a return">
+            <service name="acceptCustomReturn"/>
+        </operation>
+        <operation verb="post" path="/{returnId}/reject" description="Reject a return">
+            <service name="rejectCustomReturn"/>
+        </operation>
+        <operation verb="post" path="/{returnId}/receive" description="Receive a return into inventory">
+            <service name="receiveCustomReturn"/>
+        </operation>
+    </resource>
+
+    <resource name="Company" path="company" displayName="Company"
+              description="Company profile, product stores, facilities and shipment methods">
+        <!-- /api/common/company/context -->
+        <resource name="CompanyContext" path="context" displayName="Company Context">
+            <operation verb="get" description="Get full company context (stores, facilities, profile)">
+                <service name="getCompanyContext"/>
+            </operation>
+        </resource>
+        <!-- /api/common/company/product-stores -->
+        <resource name="CompanyProductStores" path="product-stores" displayName="Product Stores">
+            <operation verb="get" description="Get product stores list">
+                <service name="getProductStores"/>
+            </operation>
+        </resource>
+        <!-- /api/common/company/product-store-facilities -->
+        <resource name="CompanyStoreFacilities" path="product-store-facilities" displayName="Store Facilities">
+            <operation verb="get" description="Get store-facility links">
+                <service name="getProductStoreFacilities"/>
+            </operation>
+        </resource>
+        <!-- /api/common/company/product-store-shipment-methods -->
+        <resource name="CompanyShipmentMethods" path="product-store-shipment-methods" displayName="Shipment Methods">
+            <operation verb="get" description="Get shipment methods per store">
+                <service name="getProductStoreShipmentMethods"/>
+            </operation>
+        </resource>
+        <!-- /api/common/company/profile -->
+        <resource name="CompanyProfile" path="profile" displayName="Company Profile">
+            <operation verb="get" description="Get company profile">
+                <service name="getCompanyProfile"/>
+            </operation>
+            <operation verb="put" description="Update company profile">
+                <service name="updateCompanyProfile"/>
+            </operation>
+        </resource>
+        <!-- /api/common/company/logo -->
+        <resource name="CompanyLogo" path="logo" displayName="Company Logo">
+            <operation verb="post" description="Upload company logo as base64">
+                <service name="uploadCompanyLogo"/>
+            </operation>
+        </resource>
+        <!-- /api/common/company/name -->
+        <resource name="CompanyName" path="name" displayName="Company Name">
+            <operation verb="put" description="Update company name">
+                <service name="updateCompanyName"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <resource name="Users" path="users" displayName="Users"
+              description="User list and detail endpoints">
+        <resource name="UserAvailability" path="availability" displayName="User Availability">
+            <operation verb="get" description="Check userLogin availability">
+                <service name="checkUserLoginAvailability"/>
+            </operation>
+        </resource>
+        <resource name="ChangeCurrentPassword" path="change-password" displayName="Change Password">
+            <operation verb="post"><service name="changeCurrentUserPassword"/></operation>
+        </resource>
+        <resource name="SecurityMe" path="security/me" displayName="My Security Context">
+            <operation verb="get" description="Get the caller's feature-area grants">
+                <service name="getMySecurityFeatures"/>
+            </operation>
+        </resource>
+        <resource name="ErpRoles" path="erp-roles" displayName="ERP Roles">
+            <operation verb="get" description="List assignable ERP role groups">
+                <service name="getErpRoles"/>
+            </operation>
+        </resource>
+        <resource name="UserErpRoles" path="/{targetUserLoginId}/erp-roles" displayName="User ERP Roles">
+            <operation verb="get" description="Get a user's ERP roles">
+                <service name="getUserErpRoles"/>
+            </operation>
+            <operation verb="put" description="Replace a user's ERP roles">
+                <service name="assignUserErpRoles"/>
+            </operation>
+        </resource>
+        <resource name="SecurityGroups" path="security-groups" displayName="Security Groups">
+            <operation verb="get"><service name="getSecurityGroups"/></operation>
+        </resource>
+        <resource name="SecurityPermissions" path="security-permissions" displayName="Security Permissions">
+            <operation verb="get"><service name="getSecurityPermissions"/></operation>
+        </resource>
+        <resource name="SecurityGroupPermissions" path="security-group-permissions" displayName="Security Group Permissions">
+            <operation verb="get"><service name="getSecurityGroupPermissions"/></operation>
+        </resource>
+        <operation verb="get" description="Get paged user list">
+            <service name="getUsers"/>
+        </operation>
+        <operation verb="post" description="Create a user">
+            <service name="createUser"/>
+        </operation>
+        <operation verb="get" path="/{userLoginId}" description="Get user detail">
+            <service name="getUser"/>
+        </operation>
+        <operation verb="put" path="/{userLoginId}" description="Update a user">
+            <service name="updateUser"/>
+        </operation>
+        <operation verb="delete" path="/{userLoginId}" description="Delete a user">
+            <service name="deleteUser"/>
+        </operation>
+    </resource>
+
+    <resource name="Categories" path="categories" displayName="Categories"
+              description="Product category list and detail endpoints">
+        <operation verb="get" description="Get paged product category list">
+            <service name="getCategories"/>
+        </operation>
+        <operation verb="post" description="Create a product category">
+            <service name="createCategory"/>
+        </operation>
+        <operation verb="get" path="/{productCategoryId}" description="Get category detail">
+            <service name="getCategory"/>
+        </operation>
+        <operation verb="put" path="/{productCategoryId}" description="Update a category">
+            <service name="updateCategory"/>
+        </operation>
+    </resource>
+
+    <!-- Accounting REST Mappings -->
+    <resource name="Accounting" path="accounting" displayName="Accounting"
+              description="Invoice, Payment and reference-data lookup endpoints">
+        <resource name="Payments" path="payments" displayName="Payments">
+            <resource name="PaymentsFind" path="find" displayName="Find Payments">
+                <operation verb="get" description="Get paged payment list with filters">
+                    <service name="findPayments"/>
+                </operation>
+            </resource>
+            <operation verb="get" description="Get all payments list">
+                <service name="listPayments"/>
+            </operation>
+            <operation verb="post" path="apply" description="Apply payment to invoice">
+                <service name="applyPaymentToInvoice"/>
+            </operation>
+            <operation verb="get" path="{paymentId}/detail" description="Get payment details">
+                <service name="getPaymentDetail"/>
+            </operation>
+            <operation verb="post" path="{paymentId}/status" description="Change payment status">
+                <service name="changePaymentStatus"/>
+            </operation>
+        </resource>
+        <resource name="Invoices" path="invoices" displayName="Invoices">
+            <resource name="InvoicesFind" path="find" displayName="Find Invoices">
+                <operation verb="get" description="Get paged invoice list with filters">
+                    <service name="findInvoices"/>
+                </operation>
+            </resource>
+            <operation verb="get" description="Get all invoices list">
+                <service name="listInvoices"/>
+            </operation>
+            <operation verb="get" path="{invoiceId}/detail" description="Get invoice details">
+                <service name="getInvoiceDetail"/>
+            </operation>
+            <operation verb="get" path="{invoiceId}/pdf" description="Get invoice PDF stream">
+                <service name="getInvoicePdf"/>
+            </operation>
+            <operation verb="post" path="{invoiceId}/status" description="Change invoice status">
+                <service name="changeInvoiceStatus"/>
+            </operation>
+            <operation verb="post" path="{invoiceId}/payments/apply" description="Create/Apply payment to invoice">
+                <service name="applyPayment"/>
+            </operation>
+            <operation verb="delete" path="{invoiceId}/payments/{paymentApplicationId}" description="Remove payment application">
+                <service name="removeCustomPaymentApplication"/>
+            </operation>
+        </resource>
+        <resource name="PaymentTypes" path="payment-types" displayName="Payment Types">
+            <operation verb="get" description="Get payment types list">
+                <service name="getPaymentTypes"/>
+            </operation>
+        </resource>
+        <resource name="PaymentMethodTypes" path="payment-method-types" displayName="Payment Method Types">
+            <operation verb="get" description="Get payment method types list">
+                <service name="getPaymentMethodTypes"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <!-- Facility REST Mappings -->
+    <resource name="Facilities" path="facilities" displayName="Facilities"
+              description="Facility endpoints">
+        <operation verb="get" description="Get all facilities list">
+            <service name="getFacilities"/>
+        </operation>
+        <operation verb="post" description="Create facility">
+            <service name="apiCreateFacility"/>
+        </operation>
+        <operation verb="get" path="/{facilityId}" description="Get facility details">
+            <service name="getFacility"/>
+        </operation>
+        <operation verb="put" path="/{facilityId}" description="Update facility">
+            <service name="apiUpdateFacility"/>
+        </operation>
+        <operation verb="put" path="/{facilityId}/address" description="Update facility address">
+            <service name="updateFacilityAddress"/>
+        </operation>
+    </resource>
+
+    <resource name="FacilityTypes" path="facility-types" displayName="Facility Types"
+              description="Facility types endpoints">
+        <operation verb="get" description="Get facility types list">
+            <service name="getFacilityTypes"/>
+        </operation>
+    </resource>
+
+    <resource name="FacilityLocations" path="facility-locations" displayName="Facility Locations"
+              description="Facility locations endpoints">
+        <resource name="LocationsByFacility" path="by-facility" displayName="Locations by Facility">
+            <operation verb="get" path="/{facilityId}" description="Get locations list by facilityId">
+                <service name="getFacilityLocations"/>
+            </operation>
+        </resource>
+        <operation verb="post" description="Create facility location">
+            <service name="apiCreateFacilityLocation"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update facility location">
+            <service name="apiUpdateFacilityLocation"/>
+        </operation>
+    </resource>
+
+    <resource name="FacilityContactMechs" path="facility-contact-mechs" displayName="Facility Contact Mechs">
+        <resource name="ContactMechsByFacility" path="by-facility" displayName="Contact Mechs by Facility">
+            <operation verb="get" path="/{facilityId}" description="Get contact mechs by facilityId">
+                <service name="getFacilityContactMechs"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <resource name="FacilityContactMechPurposes" path="facility-contact-mech-purposes" displayName="Facility Contact Mech Purposes">
+        <resource name="PurposesByFacility" path="by-facility" displayName="Purposes by Facility">
+            <operation verb="get" path="/{facilityId}" description="Get contact mech purposes by facilityId">
+                <service name="getFacilityContactMechPurposes"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <resource name="ProductFacilities" path="product-facilities" displayName="Product Facilities">
+        <operation verb="get" description="Get product facilities by productId">
+            <service name="getProductFacilities"/>
+        </operation>
+        <operation verb="post" description="Create product facility">
+            <service name="createCommonProductFacility"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update product facility">
+            <service name="updateCommonProductFacility"/>
+        </operation>
+        <operation verb="delete" path="/{id}" description="Delete product facility">
+            <service name="deleteCommonProductFacility"/>
+        </operation>
+    </resource>
+
+    <resource name="ProductFacilityLocations" path="product-facility-locations" displayName="Product Facility Locations">
+        <operation verb="get" description="Get product facility locations by productId and facilityId">
+            <service name="getProductFacilityLocations"/>
+        </operation>
+        <operation verb="post" description="Create product facility location">
+            <service name="createCommonProductFacilityLocation"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update product facility location">
+            <service name="updateCommonProductFacilityLocation"/>
+        </operation>
+        <operation verb="delete" path="/{id}" description="Delete product facility location">
+            <service name="deleteCommonProductFacilityLocation"/>
+        </operation>
+    </resource>
+
+    <!-- Orders & Quotes REST Mappings -->
+    <resource name="Services" path="services" displayName="Business Services">
+        <operation verb="post" path="/apportionLandedCosts" description="Allocate landed costs to received purchase inventory">
+            <service name="apportionLandedCosts"/>
+        </operation>
+    </resource>
+
+    <resource name="Orders" path="orders" displayName="Orders"
+              description="Orders and Quotes management endpoints">
+        <resource name="PicklistableOrders" path="picklistable" displayName="Picklistable Orders">
+            <operation verb="get" description="Get picklistable orders">
+                <service name="getPicklistableOrders"/>
+            </operation>
+        </resource>
+        <resource name="OrderShortages" path="shortages" displayName="Order Shortages">
+            <operation verb="get" description="Get sales order lines that cannot be fulfilled from current reservations and stock">
+                <service name="getOrderShortages"/>
+            </operation>
+        </resource>
+        <resource name="OrderById" path="by-id" displayName="Order by ID">
+            <operation verb="get" path="/{orderId}" description="Get order detail by ID">
+                <service name="getOrder"/>
+            </operation>
+            <operation verb="get" path="/{orderId}/display-info" description="Get order display info by ID">
+                <service name="getOrderDisplayInfo"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get filtered, paged order list">
+            <service name="findCustomOrders"/>
+        </operation>
+        <operation verb="post" description="Create a new order">
+            <service name="createOrder"/>
+        </operation>
+        <operation verb="post" path="/picklist/bulk" description="Create a picklist for reserved sales orders">
+            <service name="createBulkOrderPicklist"/>
+        </operation>
+        <operation verb="get" path="/{orderId}" description="Get order details">
+            <service name="getOrder"/>
+        </operation>
+        <operation verb="get" path="/{orderId}/display-info" description="Get order display info">
+            <service name="getOrderDisplayInfo"/>
+        </operation>
+        <operation verb="get" path="/{orderId}/pdf" description="Get order PDF printable">
+            <service name="getOrderPdf"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/status" description="Update order status">
+            <service name="updateOrderStatus"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/receive" description="Receive a purchase order into inventory">
+            <service name="receivePurchaseOrder"/>
+        </operation>
+        <operation verb="get" path="/{orderId}/reservation-status" description="Get sales order reservation readiness">
+            <service name="getOrderReservationStatus"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/picklist" description="Create a picklist for a reserved sales order">
+            <service name="createOrderPicklist"/>
+        </operation>
+        <operation verb="get" path="/{orderId}/reserved-items" description="Get reserved inventory lines for an order">
+            <service name="getReservedOrderItems"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/reorder" description="Reorder order">
+            <service name="reorderOrder"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/convert-to-order" description="Convert quote to sales order">
+            <service name="convertQuoteToOrder"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/convert-to-po" description="Convert purchase quote to purchase order">
+            <service name="convertQuoteToOrder"/>
+        </operation>
+        <operation verb="get" path="/{orderId}/invoices" description="Get order invoices">
+            <service name="getOrderInvoices"/>
+        </operation>
+        <resource name="OrderItems" path="/{orderId}/items" displayName="Order Items">
+            <operation verb="post" description="Add item to order">
+                <service name="addOrderItem"/>
+            </operation>
+            <operation verb="put" path="/{orderItemSeqId}/quantity" description="Update order item quantity/price">
+                <service name="updateOrderItemQuantity"/>
+            </operation>
+            <operation verb="post" path="/{orderItemSeqId}/complete" description="Complete order item">
+                <service name="completeOrderItem"/>
+            </operation>
+            <operation verb="post" path="/{orderItemSeqId}/cancel" description="Cancel order item">
+                <service name="cancelCustomOrderItem"/>
+            </operation>
+        </resource>
+        <resource name="OrderNotes" path="/{orderId}/notes" displayName="Order Notes">
+            <operation verb="post" description="Add order note">
+                <service name="createCustomOrderNote"/>
+            </operation>
+            <operation verb="put" path="/{noteId}" description="Update order note">
+                <service name="updateCustomOrderNote"/>
+            </operation>
+            <operation verb="delete" path="/{noteId}" description="Delete order note">
+                <service name="deleteOrderNote"/>
+            </operation>
+        </resource>
+        <resource name="OrderAddresses" path="/{orderId}/addresses" displayName="Order Addresses">
+            <operation verb="post" description="Add order address">
+                <service name="addOrderAddress"/>
+            </operation>
+            <operation verb="put" path="/{contactMechId}" description="Update order address">
+                <service name="updateOrderAddress"/>
+            </operation>
+        </resource>
+        <resource name="OrderShippingPhone" path="/{orderId}/shipping-phone" displayName="Order Shipping Phone">
+            <operation verb="put" description="Add or update shipping phone">
+                <service name="upsertOrderShippingPhone"/>
+            </operation>
+        </resource>
+        <resource name="OrderShipGroups" path="/{orderId}/ship-groups" displayName="Order Ship Groups">
+            <operation verb="put" path="/{shipGroupSeqId}/shipping-instructions" description="Update shipping instructions">
+                <service name="updateShippingInstructions"/>
+            </operation>
+            <operation verb="put" path="/{shipGroupSeqId}/ship-before-date" description="Update ship before date">
+                <service name="updateShipGroupShipBeforeDate"/>
+            </operation>
+        </resource>
+        <operation verb="post" path="/{orderId}/adjustments" description="Add a landed cost or other adjustment to an order">
+            <service name="addOrderAdjustment"/>
+        </operation>
+        <operation verb="post" path="/{orderId}/attributes" description="Set an order attribute (BOE number, exchange rate, etc.)">
+            <service name="addOrderAttribute"/>
+        </operation>
+        <resource name="OrderContents" path="/{orderId}/contents" displayName="Order Contents">
+            <operation verb="post" consumes="multipart/form-data" description="Upload a content attachment to an order">
+                <service name="addOrderContent"/>
+            </operation>
+            <operation verb="get" path="/{contentId}" description="Download an order content attachment">
+                <service name="getOrderContent"/>
+            </operation>
+        </resource>
+        <operation verb="get" path="/{orderId}/receipts" description="Get order receipts">
+            <service name="getOrderReceipts"/>
+        </operation>
+    </resource>
+
+    <resource name="OrderIdentifications" path="order-identifications" displayName="Order Identifications"
+              description="External identifiers linked to orders">
+        <operation verb="get" description="Get order identification records by orderId">
+            <service name="getOrderIdentifications"/>
+        </operation>
+    </resource>
+
+    <resource name="StatusValidChanges" path="status-valid-changes" displayName="Status Valid Changes"
+              description="Valid status transitions">
+        <resource name="StatusValidChangesByStatus" path="by-status" displayName="Status Valid Changes by Status">
+            <operation verb="get" path="/{statusId}" description="Get valid status transitions for a given status">
+                <service name="getStatusValidChanges"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <!-- Manufacturing REST Mappings -->
+    <resource name="Boms" path="boms" displayName="BOMs"
+              description="Bill of Materials lookup endpoints">
+        <operation verb="get" description="Get filtered, paged BOM list">
+            <service name="getBoms"/>
+        </operation>
+        <operation verb="get" path="/{productId}" description="Get BOM detail for a product">
+            <service name="getBomDetail"/>
+        </operation>
+    </resource>
+
+    <resource name="Routings" path="routings" displayName="Manufacturing Routings"
+              description="Manufacturing routings and operations endpoints">
+        <!-- Routings are WorkEfforts, so the job content services serve them too -->
+        <resource name="RoutingContents" path="/{workEffortId}/contents" displayName="Routing Contents">
+            <operation verb="post" consumes="multipart/form-data" description="Upload a content attachment to a routing">
+                <service name="addJobContent"/>
+            </operation>
+            <operation verb="get" path="/{contentId}" description="Download a routing content attachment">
+                <service name="getJobContent"/>
+            </operation>
+            <operation verb="delete" path="/{contentId}" description="Delete a routing content attachment">
+                <service name="deleteJobContent"/>
+            </operation>
+        </resource>
+        <resource name="RoutingOperations" path="/{workEffortId}/operations" displayName="Routing Operations">
+            <operation verb="post" description="Add operation to routing">
+                <service name="addOperation"/>
+            </operation>
+            <operation verb="delete" path="/{operationId}" description="Delete operation from routing">
+                <service name="deleteOperation"/>
+            </operation>
+        </resource>
+        <resource name="RoutingDeliverables" path="/{workEffortId}/deliverable-items" displayName="Routing Deliverables">
+            <operation verb="post" description="Add deliverable product standard link">
+                <service name="addDeliverableItem"/>
+            </operation>
+            <operation verb="put" path="/{wegsId}" description="Update deliverable product standard link">
+                <service name="updateDeliverableItem"/>
+            </operation>
+            <operation verb="delete" path="/{wegsId}" description="Remove deliverable product link">
+                <service name="deleteDeliverableItem"/>
+            </operation>
+        </resource>
+        <resource name="OperationDetails" path="operations" displayName="Operation Details">
+            <operation verb="get" path="/{workEffortId}" description="Get operation details">
+                <service name="getOperationDetail"/>
+            </operation>
+            <operation verb="put" path="/{workEffortId}" description="Update operation">
+                <service name="updateOperation"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get filtered, paged routing list">
+            <service name="getRoutings"/>
+        </operation>
+        <operation verb="post" description="Create routing">
+            <service name="createRouting"/>
+        </operation>
+        <operation verb="get" path="/{workEffortId}" description="Get routing detail">
+            <service name="getRouting"/>
+        </operation>
+        <operation verb="put" path="/{workEffortId}" description="Update routing">
+            <service name="updateRouting"/>
+        </operation>
+    </resource>
+
+    <resource name="Jobs" path="jobs" displayName="Manufacturing Jobs"
+              description="Production Runs management endpoints">
+        <resource name="JobConsumables" path="/{workEffortId}/consumables" displayName="Job Consumables">
+            <operation verb="post" description="Add consumable component">
+                <service name="addConsumable"/>
+            </operation>
+            <operation verb="put" path="/{wegsId}" description="Update consumable component">
+                <service name="updateConsumable"/>
+            </operation>
+            <operation verb="post" path="/bulk-reserve" description="Reserve all consumables">
+                <service name="bulkReserveConsumables"/>
+            </operation>
+            <operation verb="post" path="/bulk-issue" description="Issue all consumables">
+                <service name="bulkIssueConsumables"/>
+            </operation>
+            <operation verb="get" path="/{wegsId}/inventory-options" description="Get inventory options for component">
+                <service name="getConsumableInventoryOptions"/>
+            </operation>
+            <operation verb="post" path="/{wegsId}/reserve" description="Reserve inventory for component">
+                <service name="reserveConsumable"/>
+            </operation>
+            <operation verb="post" path="/{wegsId}/release" description="Release inventory reservation">
+                <service name="releaseConsumable"/>
+            </operation>
+            <operation verb="post" path="/{wegsId}/issue" description="Issue inventory for component">
+                <service name="issueConsumable"/>
+            </operation>
+            <operation verb="post" path="/{wegsId}/cancel" description="Cancel component">
+                <service name="cancelConsumable"/>
+            </operation>
+        </resource>
+        <resource name="JobIssuedMaterials" path="/{workEffortId}/issued-materials" displayName="Job Issued Materials">
+            <operation verb="post" path="/return" description="Return issued material">
+                <service name="returnIssuedMaterial"/>
+            </operation>
+        </resource>
+        <resource name="JobProducedItems" path="/{workEffortId}/produced-items" displayName="Job Produced Items">
+            <operation verb="post" description="Create produced inventory">
+                <service name="produceItem"/>
+            </operation>
+        </resource>
+        <resource name="JobCosts" path="/{workEffortId}/costs" displayName="Job Costs">
+            <operation verb="get" description="Get cost summary for a production job">
+                <service name="getJobCosts"/>
+            </operation>
+            <operation verb="post" description="Add a labor or miscellaneous cost entry">
+                <service name="addJobCost"/>
+            </operation>
+            <operation verb="delete" path="/{costId}" description="Delete a cost entry">
+                <service name="deleteJobCost"/>
+            </operation>
+        </resource>
+        <resource name="JobNotes" path="/{workEffortId}/notes" displayName="Job Notes">
+            <operation verb="post" description="Create a job note">
+                <service name="createJobNote"/>
+            </operation>
+            <operation verb="put" path="/{noteId}" description="Update a job note">
+                <service name="updateJobNote"/>
+            </operation>
+            <operation verb="delete" path="/{noteId}" description="Delete a job note">
+                <service name="deleteJobNote"/>
+            </operation>
+        </resource>
+        <resource name="JobExecutionChecklist" path="/{workEffortId}/execution-checklist" displayName="Job Execution Checklist">
+            <operation verb="get" description="List execution checklist items for a job">
+                <service name="listJobExecutionChecklist"/>
+            </operation>
+            <operation verb="post" description="Add an execution checklist entry to a job">
+                <service name="addJobExecutionChecklist"/>
+            </operation>
+        </resource>
+        <resource name="JobTasks" path="/{workEffortId}/tasks" displayName="Job Tasks">
+            <operation verb="post" path="/{taskId}/start" description="Start a production run task">
+                <service name="startJobTask"/>
+            </operation>
+            <operation verb="post" path="/{taskId}/complete" description="Complete a production run task, capturing actual labor time">
+                <service name="completeJobTask"/>
+            </operation>
+        </resource>
+        <resource name="JobContents" path="/{workEffortId}/contents" displayName="Job Contents">
+            <operation verb="post" consumes="multipart/form-data" description="Upload a content attachment to a job">
+                <service name="addJobContent"/>
+            </operation>
+            <operation verb="get" path="/{contentId}" description="Download a job content attachment">
+                <service name="getJobContent"/>
+            </operation>
+            <operation verb="delete" path="/{contentId}" description="Delete a job content attachment">
+                <service name="deleteJobContent"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get filtered, paged jobs list">
+            <service name="getJobs"/>
+        </operation>
+        <operation verb="post" description="Create job/production run">
+            <service name="createJob"/>
+        </operation>
+        <operation verb="post" path="/{workEffortId}/assign-worker" description="Assign worker to job">
+            <service name="assignJobWorker"/>
+        </operation>
+        <operation verb="get" path="/{workEffortId}" description="Get job details">
+            <service name="getJob"/>
+        </operation>
+        <operation verb="get" path="/{workEffortId}/job-card/pdf" description="Get job card PDF">
+            <service name="getJobCardPdf"/>
+        </operation>
+        <operation verb="post" path="/{workEffortId}/approve" description="Approve job">
+            <service name="approveJob"/>
+        </operation>
+        <operation verb="post" path="/{workEffortId}/start" description="Start job execution">
+            <service name="startJob"/>
+        </operation>
+        <operation verb="post" path="/{workEffortId}/complete" description="Complete job execution">
+            <service name="completeJob"/>
+        </operation>
+        <operation verb="post" path="/{workEffortId}/close" description="Close job execution">
+            <service name="closeJob"/>
+        </operation>
+        <operation verb="post" path="/{workEffortId}/steel-cutting" description="Execute steel cutting: create child InventoryItems from source plate">
+            <service name="executeSteelCutting"/>
+        </operation>
+    </resource>
+
+    <resource name="WorkEfforts" path="work-efforts" displayName="Work Efforts">
+        <operation verb="get" description="Get work efforts lookup list">
+            <service name="getWorkEfforts"/>
+        </operation>
+        <operation verb="post" description="Create work effort">
+            <service name="createWorkEffort"/>
+        </operation>
+    </resource>
+
+    <resource name="ProductAssocTypes" path="product-assoc-types" displayName="Product Assoc Types">
+        <operation verb="get" description="Get product assoc types list">
+            <service name="getProductAssocTypes"/>
+        </operation>
+    </resource>
+
+    <resource name="ProductAssocs" path="product-assocs" displayName="Product Assocs">
+        <operation verb="get" description="Get product assocs list">
+            <service name="getProductAssocs"/>
+        </operation>
+        <operation verb="post" description="Create product assoc link">
+            <service name="addProductAssoc"/>
+        </operation>
+        <operation verb="put" path="/{assocId}" description="Update product assoc link">
+            <service name="updateCustomProductAssoc"/>
+        </operation>
+        <operation verb="post" path="/{assocId}/expire" description="Expire product assoc link">
+            <service name="expireProductAssoc"/>
+        </operation>
+    </resource>
+
+    <!-- Finance & General Ledger REST Mappings -->
+    <resource name="GlAccounts" path="accounting/gl-accounts" displayName="GL Accounts">
+        <operation verb="get" description="Get GL accounts list">
+            <service name="listGlAccounts"/>
+        </operation>
+        <operation verb="post" description="Create GL account">
+            <service name="createCustomGlAccount"/>
+        </operation>
+        <operation verb="put" path="/{glAccountIdNumeric}" description="Update GL account">
+            <service name="updateCustomGlAccount"/>
+        </operation>
+        <operation verb="delete" path="/{glAccountIdNumeric}" description="Delete GL account">
+            <service name="deleteCustomGlAccount"/>
+        </operation>
+    </resource>
+
+    <resource name="GlAccountTypes" path="accounting/gl-account-types" displayName="GL Account Types">
+        <operation verb="get" description="Get GL account types list">
+            <service name="listGlAccountTypes"/>
+        </operation>
+    </resource>
+
+    <resource name="AcctgTranses" path="accounting/acctg-transes" displayName="Accounting Transactions">
+        <resource name="SearchTransactions" path="page" displayName="Search Transactions Paged">
+            <operation verb="get" description="Search transactions paged">
+                <service name="searchTransactions"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get transaction list">
+            <service name="listTransactions"/>
+        </operation>
+        <operation verb="post" description="Create accounting transaction">
+            <service name="createTransaction"/>
+        </operation>
+        <operation verb="get" path="/{acctgTransIdNumeric}" description="Get transaction by ID">
+            <service name="getTransaction"/>
+        </operation>
+        <operation verb="put" path="/{acctgTransIdNumeric}" description="Update transaction">
+            <service name="updateTransaction"/>
+        </operation>
+        <operation verb="delete" path="/{acctgTransIdNumeric}" description="Delete transaction">
+            <service name="deleteTransaction"/>
+        </operation>
+    </resource>
+
+    <resource name="AcctgTransEntrys" path="accounting/acctg-trans-entrys" displayName="Accounting Transaction Entries">
+        <resource name="EntriesByTransactions" path="by-transactions" displayName="Entries by Transactions">
+            <operation verb="get" description="Get entries by list of transaction IDs">
+                <service name="listEntriesByTransactionIds"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get entries list">
+            <service name="listEntries"/>
+        </operation>
+        <operation verb="post" description="Create transaction entry">
+            <service name="createEntry"/>
+        </operation>
+        <operation verb="get" path="/{entryIdNumeric}" description="Get transaction entry by ID">
+            <service name="getEntry"/>
+        </operation>
+        <operation verb="put" path="/{entryIdNumeric}" description="Update transaction entry">
+            <service name="updateEntry"/>
+        </operation>
+        <operation verb="delete" path="/{entryIdNumeric}" description="Delete transaction entry">
+            <service name="deleteEntry"/>
+        </operation>
+    </resource>
+
+    <!-- Warehouse & Logistics REST Mappings -->
+    <resource name="Shipments" path="shipments" displayName="Shipments">
+        <resource name="ShipmentPackages" path="/{shipmentId}/packages" displayName="Shipment Packages">
+            <operation verb="post" description="Add package to shipment">
+                <service name="addShipmentPackage"/>
+            </operation>
+            <operation verb="delete" path="/{shipmentPackageSeqId}" description="Delete package from shipment">
+                <service name="deleteCustomShipmentPackage"/>
+            </operation>
+            <operation verb="put" path="/{shipmentPackageSeqId}/tracking-code" description="Update package tracking code">
+                <service name="updateShipmentPackageTrackingCode"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get shipments list">
+            <service name="getShipments"/>
+        </operation>
+        <operation verb="post" description="Create shipment">
+            <service name="createWarehouseShipment"/>
+        </operation>
+        <operation verb="get" path="/{shipmentId}" description="Get shipment details">
+            <service name="getShipment"/>
+        </operation>
+        <operation verb="get" path="/{shipmentId}/sales-detail" description="Get sales shipment details">
+            <service name="getSalesShipmentDetail"/>
+        </operation>
+        <operation verb="post" path="/{shipmentId}/status" description="Update shipment status">
+            <service name="updateShipmentStatus"/>
+        </operation>
+        <operation verb="post" path="/{shipmentId}/ship" description="Ship a shipment">
+            <service name="shipShipment"/>
+        </operation>
+        <operation verb="get" path="/{shipmentId}/packing-slip/pdf" description="Get packing slip PDF">
+            <service name="getPackingSlipPdf"/>
+        </operation>
+        <operation verb="get" path="/{shipmentId}/shipping-label/pdf" description="Get shipping label PDF">
+            <service name="getShippingLabelPdf"/>
+        </operation>
+        <operation verb="get" path="/{shipmentId}/shipping-label/print" description="Print shipping label">
+            <service name="getShippingLabelPdf"/>
+        </operation>
+        <operation verb="post" path="/{shipmentId}/carrier/labels" description="Generate carrier labels">
+            <service name="generateCarrierLabels"/>
+        </operation>
+    </resource>
+
+    <resource name="ShipmentBoxTypes" path="shipment-box-types" displayName="Shipment Box Types">
+        <operation verb="get" description="Get shipment box types list">
+            <service name="getShipmentBoxTypes"/>
+        </operation>
+    </resource>
+
+    <resource name="Picklists" path="picklists-view" displayName="Picklists List">
+        <operation verb="get" path="summary" description="Get picklists summary list">
+            <service name="getPicklists"/>
+        </operation>
+        <operation verb="get" path="{picklistId}" description="Get picklist detail">
+            <service name="getPicklist"/>
+        </operation>
+        <operation verb="get" path="{picklistId}/pdf" description="Get picklist PDF">
+            <service name="getPicklistPdf"/>
+        </operation>
+        <operation verb="post" path="{picklistId}/create-shipment" description="Create shipment from picked picklist">
+            <service name="createShipmentFromPicklist"/>
+        </operation>
+    </resource>
+
+    <resource name="PicklistLegacy" path="picklists" displayName="Picklist Legacy Operations">
+        <operation verb="get" path="orders" description="Get picklist orders ready for picking">
+            <service name="getPicklistOrders"/>
+        </operation>
+        <operation verb="get" path="by-order/{orderId}" description="Get picklist orders by orderId">
+            <service name="getPicklistOrdersByOrder"/>
+        </operation>
+        <operation verb="post" path="{picklistId}/mark-picked" description="Mark picklist as picked">
+            <service name="markPicked"/>
+        </operation>
+    </resource>
+
+    <resource name="PicklistRoles" path="picklist-roles" displayName="Picklist Roles Assignment">
+        <operation verb="post" description="Assign picker role to party">
+            <service name="assignPicker"/>
+        </operation>
+    </resource>
+
+    <resource name="PartyRoles" path="party-roles" displayName="Party Roles">
+        <operation verb="get" path="summary" description="Get party role summaries filtered by roleTypeId">
+            <service name="getPartyRoleSummaries"/>
+        </operation>
+        <operation verb="get" path="by-party/{partyId}" description="Get roles for a specific party">
+            <service name="getPartyRolesByPartyId"/>
+        </operation>
+    </resource>
+
+    <resource name="Lots" path="lots" displayName="Lots Management">
+        <operation verb="get" path="search" description="List and search lots">
+            <service name="listLots"/>
+        </operation>
+        <operation verb="post" description="Create lot">
+            <service name="createCustomLot"/>
+        </operation>
+        <operation verb="put" path="/{lotIdNumeric}" description="Update lot details">
+            <service name="updateCustomLot"/>
+        </operation>
+        <operation verb="get" path="code/{lotId}" description="Get lot by code">
+            <service name="getLotByLotId"/>
+        </operation>
+        <operation verb="get" path="code/{lotId}/detail" description="Get lot detail by code">
+            <service name="getLotDetail"/>
+        </operation>
+        <operation verb="get" path="code/{lotId}/inventory-items" description="Get inventory items by lotId">
+            <service name="listInventoryItemsByLotId"/>
+        </operation>
+        <operation verb="get" path="code/{lotId}/attributes" description="Get lot attributes">
+            <service name="getLotAttributes"/>
+        </operation>
+        <operation verb="post" path="code/{lotId}/attributes" description="Set a lot attribute">
+            <service name="setLotAttribute"/>
+        </operation>
+        <operation verb="get" path="code/{lotId}/traceability-tree" description="Get material genealogy traceability tree for a lot">
+            <service name="getLotTraceabilityTree"/>
+        </operation>
+    </resource>
+
+    <resource name="InventoryItemsExt" path="inventory-items" displayName="Inventory Item Extension">
+        <operation verb="get" path="{inventoryItemId}/with-lot" description="Get inventory item with its Lot metallurgical data">
+            <service name="getInventoryItemWithLot"/>
+        </operation>
+        <operation verb="post" path="{inventoryItemId}/cut-sections" description="Create cut sections from a source plate inventory item">
+            <service name="executeSteelCutting"/>
+        </operation>
+    </resource>
+
+    <resource name="CycleCounts" path="cycle-count" displayName="Cycle Count Management">
+        <operation verb="get" path="pending-locations" description="Get pending locations for cycle count">
+            <service name="pendingLocations"/>
+        </operation>
+        <operation verb="post" path="sessions" description="Create count session">
+            <service name="createSession"/>
+        </operation>
+        <operation verb="get" path="sessions" description="Find count sessions">
+            <service name="findSessions"/>
+        </operation>
+        <operation verb="get" path="sessions/{sessionId}" description="Get count session detail">
+            <service name="getSession"/>
+        </operation>
+        <operation verb="put" path="sessions/{sessionId}/counts" description="Update counted quantities">
+            <service name="updateCounts"/>
+        </operation>
+        <operation verb="post" path="sessions/{sessionId}/submit" description="Submit count session for review">
+            <service name="submitForReview"/>
+        </operation>
+        <operation verb="post" path="sessions/{sessionId}/review/accept" description="Accept count session variance">
+            <service name="acceptSession"/>
+        </operation>
+        <operation verb="post" path="sessions/{sessionId}/review/accept-items" description="Accept session items variance">
+            <service name="acceptSessionItems"/>
+        </operation>
+        <operation verb="post" path="sessions/{sessionId}/review/reject" description="Reject count session variance">
+            <service name="rejectSession"/>
+        </operation>
+        <operation verb="post" path="sessions/{sessionId}/review/reject-items" description="Reject session items variance">
+            <service name="rejectSessionItems"/>
+        </operation>
+        <operation verb="get" path="sessions/{sessionId}/report" description="Report variance report">
+            <service name="reportVariance"/>
+        </operation>
+    </resource>
+
+    <resource name="Replenishments" path="replenishment" displayName="Replenishment Management">
+        <operation verb="post" path="runs" description="Execute MRP run">
+            <service name="runMrp"/>
+        </operation>
+        <operation verb="get" path="runs" description="Get MRP runs list">
+            <service name="listRuns"/>
+        </operation>
+        <operation verb="get" path="requirements" description="List requirements with optional filters">
+            <service name="listRequirements"/>
+        </operation>
+    </resource>
+
+    <resource name="Requirements" path="requirements" displayName="Requirements Management">
+        <operation verb="get" path="search" description="Search requirements paged">
+            <service name="searchRequirements"/>
+        </operation>
+        <operation verb="post" description="Create requirement">
+            <service name="createCustomRequirement"/>
+        </operation>
+        <operation verb="get" path="/{requirementId}/detail" description="Get requirement details">
+            <service name="getRequirementDetail"/>
+        </operation>
+        <operation verb="post" path="/{requirementId}/approve" description="Approve requirement">
+            <service name="approveCustomRequirement"/>
+        </operation>
+        <operation verb="put" path="/{requirementId}/supplier" description="Update requirement supplier">
+            <service name="upsertRequirementSupplier"/>
+        </operation>
+        <operation verb="post" path="/{requirementId}/create-po" description="Create Purchase Order from requirement">
+            <service name="createPurchaseOrderFromRequirement"/>
+        </operation>
+        <operation verb="post" path="/{requirementId}/create-job" description="Create Job from requirement">
+            <service name="createJobFromRequirement"/>
+        </operation>
+    </resource>
+
+    <resource name="UserPreferences" path="web-user-preferences" displayName="User Preferences">
+        <operation verb="get" path="me" description="Get current user preferences">
+            <service name="getMyPreferences"/>
+        </operation>
+        <operation verb="put" path="me" description="Save current user preferences">
+            <service name="saveMyPreferences"/>
+        </operation>
+    </resource>
+
+    <!-- Inventory / Assets Resources -->
+    <resource name="Assets" path="assets" displayName="Inventory Assets">
+        <operation verb="get" description="Get assets list">
+            <service name="getAssets"/>
+        </operation>
+        <operation verb="post" path="receive" description="Receive asset/inventory">
+            <service name="receiveAsset"/>
+        </operation>
+        <operation verb="post" path="inspection/decision" description="Bulk decision on inspection">
+            <service name="bulkInspectionDecision"/>
+        </operation>
+        <operation verb="get" path="/{inventoryItemId}" description="Get asset detail">
+            <service name="getAsset"/>
+        </operation>
+        <operation verb="patch" path="/{inventoryItemId}" description="Update asset detail">
+            <service name="updateAsset"/>
+        </operation>
+        <operation verb="post" path="/{inventoryItemId}/inspection/accept" description="Accept inspection">
+            <service name="acceptInspection"/>
+        </operation>
+        <operation verb="post" path="/{inventoryItemId}/inspection/reject" description="Reject inspection">
+            <service name="rejectInspection"/>
+        </operation>
+        <operation verb="post" path="/{inventoryItemId}/variances" description="Create count variance">
+            <service name="createPhysicalInventoryVariance"/>
+        </operation>
+        <operation verb="post" path="/{inventoryItemId}/disassemble" description="Execute ship-repair disassembly on a BOM-backed serialized asset">
+            <service name="disassembleAsset"/>
+        </operation>
+        <operation verb="post" path="/{inventoryItemId}/repair-job" description="Create and approve a repair job, issuing this inventory item to it">
+            <service name="startRepairJob"/>
+        </operation>
+        <operation verb="get" path="/{inventoryItemId}/children" description="Get component items produced by disassembly of this asset">
+            <service name="getAssetChildren"/>
+        </operation>
+    </resource>
+
+    <resource name="InventoryItemTypes" path="inventory-item-types" displayName="Inventory Item Types">
+        <operation verb="get" description="Get inventory item types list">
+            <service name="getInventoryItemTypes"/>
+        </operation>
+    </resource>
+
+    <resource name="OrderReservations" path="order-item-ship-grp-inv-res" displayName="Order Item Reservations">
+        <operation verb="get" description="Get order reservations list">
+            <service name="getOrderReservations"/>
+        </operation>
+    </resource>
+
+    <resource name="WorkEffortReservations" path="work-effort-inv-reservations" displayName="Work Effort Reservations">
+        <operation verb="get" description="Get work effort reservations list">
+            <service name="getWorkEffortReservations"/>
+        </operation>
+    </resource>
+
+    <resource name="AssetMoves" path="asset-moves" displayName="Inventory Asset Moves">
+        <operation verb="get" description="Search moves list">
+            <service name="searchMoveStocks"/>
+        </operation>
+        <operation verb="post" description="Move stock">
+            <service name="moveStock"/>
+        </operation>
+    </resource>
+
+    <resource name="VarianceReasons" path="variance-reasons" displayName="Variance Reasons">
+        <operation verb="get" description="Get variance reasons list">
+            <service name="getVarianceReasons"/>
+        </operation>
+    </resource>
+
+    <!-- Fixed Assets Resources -->
+    <resource name="FixedAssets" path="accounting/fixed-assets" displayName="Fixed Assets">
+        <operation verb="get" description="List all fixed assets">
+            <service name="listFixedAssets"/>
+        </operation>
+        <operation verb="post" description="Create fixed asset">
+            <service name="createCustomFixedAsset"/>
+        </operation>
+        <operation verb="get" path="/{fixedAssetId}" description="Get fixed asset detail">
+            <service name="getFixedAsset"/>
+        </operation>
+        <operation verb="put" path="/{fixedAssetId}" description="Update fixed asset">
+            <service name="updateCustomFixedAsset"/>
+        </operation>
+        <operation verb="delete" path="/{fixedAssetId}" description="Delete fixed asset">
+            <service name="deleteFixedAsset"/>
+        </operation>
+    </resource>
+
+    <resource name="FixedAssetTypes" path="accounting/fixed-asset-types" displayName="Fixed Asset Types">
+        <operation verb="get" description="List fixed asset types">
+            <service name="listFixedAssetTypes"/>
+        </operation>
+    </resource>
+
+    <!-- Good Identifications & Types -->
+    <resource name="GoodIdentifications" path="good-identifications" displayName="Good Identifications">
+        <operation verb="get" description="Get good identifications">
+            <service name="getGoodIdentifications"/>
+        </operation>
+        <operation verb="post" description="Create good identification">
+            <service name="createCustomGoodIdentification"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update good identification">
+            <service name="updateCustomGoodIdentification"/>
+        </operation>
+        <operation verb="delete" path="/{id}" description="Delete good identification">
+            <service name="deleteCustomGoodIdentification"/>
+        </operation>
+    </resource>
+
+    <resource name="GoodIdentificationTypes" path="good-identification-types" displayName="Good Identification Types">
+        <operation verb="get" description="Get good identification types">
+            <service name="getGoodIdentificationTypes"/>
+        </operation>
+    </resource>
+
+    <!-- Product Feature Types -->
+    <resource name="ProductFeatureTypes" path="product-feature-types" displayName="Product Feature Types">
+        <operation verb="get" description="List product feature types">
+            <service name="getProductFeatureTypes"/>
+        </operation>
+    </resource>
+
+    <!-- Product Features -->
+    <resource name="ProductFeatures" path="product-features" displayName="Product Features">
+        <operation verb="get" description="List product features">
+            <service name="getCustomProductFeatures"/>
+        </operation>
+        <operation verb="post" description="Create product feature">
+            <service name="createCustomProductFeature"/>
+        </operation>
+        <resource name="ProductFeatureById" path="by-id" displayName="Product Feature by ID">
+            <operation verb="get" path="/{productFeatureId}" description="Get product feature">
+                <service name="getProductFeature"/>
+            </operation>
+            <operation verb="put" path="/{productFeatureId}" description="Update product feature">
+                <service name="updateCustomProductFeature"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <!-- Product Feature Groups -->
+    <resource name="ProductFeatureGroups" path="product-feature-groups" displayName="Product Feature Groups">
+        <operation verb="get" description="List product feature groups">
+            <service name="getProductFeatureGroups"/>
+        </operation>
+        <operation verb="post" description="Create product feature group">
+            <service name="createCustomProductFeatureGroup"/>
+        </operation>
+        <resource name="ProductFeatureGroupById" path="by-id" displayName="Product Feature Group by ID">
+            <operation verb="get" path="/{productFeatureGroupId}" description="Get product feature group">
+                <service name="getProductFeatureGroup"/>
+            </operation>
+            <operation verb="put" path="/{productFeatureGroupId}" description="Update product feature group">
+                <service name="updateCustomProductFeatureGroup"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <!-- Product Feature Group Applications (group ↔ feature links) -->
+    <resource name="ProductFeatureGroupAppls" path="product-feature-group-appls" displayName="Product Feature Group Applications">
+        <operation verb="post" description="Link a feature to a feature group">
+            <service name="createCustomProductFeatureGroupAppl"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update feature-to-group link">
+            <service name="updateCustomProductFeatureGroupAppl"/>
+        </operation>
+    </resource>
+
+    <!-- Product Feature Category-Group Applications (category ↔ group links) -->
+    <resource name="ProductFeatureCatGrpAppls" path="product-feature-cat-grp-appls" displayName="Product Feature Category-Group Applications">
+        <operation verb="post" description="Link a feature group to a category">
+            <service name="createCustomProductFeatureCatGrpAppl"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update category-to-group link">
+            <service name="updateCustomProductFeatureCatGrpAppl"/>
+        </operation>
+    </resource>
+
+    <!-- Product Assoc Types (already registered above at line ~478; keeping canonical location here removed to avoid duplicate) -->
+
+    <!-- Supplier Products -->
+    <resource name="SupplierProducts" path="supplier-products" displayName="Supplier Products">
+        <resource name="SupplierProductsByParty" path="/by-party" displayName="Supplier Products by Party">
+            <operation verb="get" description="Get supplier products by party">
+                <service name="getSupplierProductsByParty"/>
+            </operation>
+        </resource>
+        <resource name="SupplierProductsByPartyProduct" path="/by-party-product" displayName="Supplier Products by Party Product">
+            <operation verb="get" description="Get supplier products by party and product">
+                <service name="getSupplierProductsByPartyProduct"/>
+            </operation>
+        </resource>
+        <operation verb="get" description="Get supplier products">
+            <service name="getSupplierProducts"/>
+        </operation>
+        <operation verb="post" description="Create supplier product">
+            <service name="createCustomSupplierProduct"/>
+        </operation>
+        <operation verb="delete" path="/{supplierProductId}" description="Delete supplier product">
+            <service name="deleteSupplierProduct"/>
+        </operation>
+    </resource>
+
+    <resource name="Timesheets" path="timesheets" displayName="Timesheets">
+        <resource name="TimesheetWorkEfforts" path="work-efforts" displayName="Timesheet Work Efforts">
+            <operation verb="get" path="/{workEffortId}/entries" description="List time entries for a work effort">
+                <service name="listEntriesByWorkEffort"/>
+            </operation>
+        </resource>
+    </resource>
+
+    <!-- Autocomplete Resources -->
+    <resource name="ProductsAutocomplete" path="intra/products/autocomplete" displayName="Products Autocomplete">
+        <operation verb="get" description="Get products autocomplete">
+            <service name="getProductsAutocomplete"/>
+        </operation>
+    </resource>
+
+    <resource name="CustomersAutocomplete" path="intra/customers/autocomplete" displayName="Customers Autocomplete">
+        <operation verb="get" description="Get customers autocomplete">
+            <service name="getCustomersAutocomplete"/>
+        </operation>
+    </resource>
+
+    <resource name="SuppliersAutocomplete" path="intra/suppliers/autocomplete" displayName="Suppliers Autocomplete">
+        <operation verb="get" description="Get suppliers autocomplete">
+            <service name="getSuppliersAutocomplete"/>
+        </operation>
+    </resource>
+
+    <resource name="EmailTemplateSettings" path="email-template-settings" displayName="Email Template Settings">
+        <operation verb="get" description="List email template settings">
+            <service name="getEmailTemplateSettings"/>
+        </operation>
+        <operation verb="post" description="Create email template setting">
+            <service name="createEmailTemplateSetting"/>
+        </operation>
+        <operation verb="put" path="/{id}" description="Update email template setting">
+            <service name="updateEmailTemplateSetting"/>
+        </operation>
+        <operation verb="delete" path="/{id}" description="Delete email template setting">
+            <service name="deleteEmailTemplateSetting"/>
+        </operation>
+        <operation verb="post" path="/{id}/preview" description="Preview email template">
+            <service name="previewEmailTemplate"/>
+        </operation>
+        <operation verb="post" path="/{id}/send-test" description="Send test email for template">
+            <service name="sendTestEmailTemplate"/>
+        </operation>
+    </resource>
+
+    <resource name="CommunicationEvents" path="communication-events" displayName="Communication Events">
+        <operation verb="get" path="history" description="List recent email communication events">
+            <service name="getCommunicationEventsHistory"/>
+        </operation>
+    </resource>
+
+</api>

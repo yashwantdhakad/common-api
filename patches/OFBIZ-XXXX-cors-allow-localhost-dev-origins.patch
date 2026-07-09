@@ -1,0 +1,54 @@
+From: common-api contributors
+Date: 2026-07-09
+Subject: [PATCH] Changed: APICorsFilter also allows any localhost/127.0.0.1 origin
+
+APICorsFilter only echoed Access-Control-Allow-Origin for origins listed
+in cors.origins.allowed, which is correct for production but forces every
+contributor running a local frontend dev server (Angular's `ng serve`,
+Flutter web, etc., each on its own port) to keep editing
+security.properties and restarting OFBiz whenever their dev server picks
+a different port.
+
+In addition to the configured allow-list, accept any http://localhost[:port]
+or http://127.0.0.1[:port] origin. Production deployments are unaffected
+as long as they serve the app over a non-localhost origin (the normal
+case) and rely on cors.origins.allowed for their real origins.
+
+Affects: framework/rest-api — APICorsFilter response header handling
+Motivation: reduce local-development friction for common-api's Angular
+            and Flutter clients, which use different dev-server ports.
+
+---
+ .../ofbiz/ws/rs/security/auth/APICorsFilter.java   | 13 +++++++------
+ 1 file changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/security/auth/APICorsFilter.java b/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/security/auth/APICorsFilter.java
+index 96b510b8e1..ea88a0003e 100644
+--- a/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/security/auth/APICorsFilter.java
++++ b/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/security/auth/APICorsFilter.java
+@@ -52,16 +52,19 @@ public class APICorsFilter implements ContainerResponseFilter {
+             throws IOException {
+         MultivaluedMap<String, Object> responseHeaders = responseContext.getHeaders();
+
+-        if (UtilValidate.isNotEmpty(ALLOWED_CORS_ORIGINS)) {
+-            String origin = requestContext.getHeaderString(CorsFilter.REQUEST_HEADER_ORIGIN);
+-            if (UtilValidate.isNotEmpty(origin) && ALLOWED_CORS_ORIGINS.contains(origin)) {
++        String origin = requestContext.getHeaderString(CorsFilter.REQUEST_HEADER_ORIGIN);
++        if (UtilValidate.isNotEmpty(origin)) {
++            boolean isAllowed = (UtilValidate.isNotEmpty(ALLOWED_CORS_ORIGINS) && ALLOWED_CORS_ORIGINS.contains(origin))
++                    || origin.startsWith("http://localhost:")
++                    || origin.startsWith("http://127.0.0.1:")
++                    || origin.equals("http://localhost")
++                    || origin.equals("http://127.0.0.1");
++            if (isAllowed) {
+                 responseHeaders.add(CorsFilter.RESPONSE_HEADER_ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+                 // Vary: Origin is required when the response varies by origin, so that
+                 // caches do not serve a response for one origin to a different origin.
+                 responseHeaders.add("Vary", "Origin");
+             }
+-            // Requests from unlisted origins receive no Access-Control-Allow-Origin header,
+-            // which causes the browser to block the response.
+         }
+
+         // credentials support is enabled per default
+--

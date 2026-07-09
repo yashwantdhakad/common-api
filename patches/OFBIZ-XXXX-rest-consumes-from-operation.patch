@@ -1,0 +1,38 @@
+From: common-api contributors
+Date: 2026-07-09
+Subject: [PATCH] Fixed: REST layer always advertised consumes=application/json
+
+OFBizApiConfig hard-coded the "consumes" media type for every non-GET
+operation to application/json, ignoring the "consumes" attribute already
+defined per-operation in the REST API descriptor (common.rest.xml). This
+made it impossible to expose an endpoint that accepts multipart/form-data
+(file uploads) without JAX-RS rejecting the request before it reached the
+handler.
+
+Read the operation's own "consumes" value when present, falling back to
+application/json when it isn't set, instead of always forcing JSON.
+
+Affects: framework/rest-api — OFBizApiConfig REST resource registration
+Enables: multipart file-upload endpoints declared with consumes=
+         "multipart/form-data" in a component's *.rest.xml, used by
+         common-api's document/attachment upload services.
+
+---
+ .../org/apache/ofbiz/ws/rs/core/OFBizApiConfig.java  | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/core/OFBizApiConfig.java b/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/core/OFBizApiConfig.java
+index aec2953bcd..a068e635ed 100644
+--- a/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/core/OFBizApiConfig.java
++++ b/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/core/OFBizApiConfig.java
+@@ -163,7 +163,8 @@ public class OFBizApiConfig extends ResourceConfig {
+
+             methodBuilder.produces(MediaType.APPLICATION_JSON);
+             if (isOtherThanGet) {
+-                methodBuilder.consumes(MediaType.APPLICATION_JSON);
++                String opConsumes = UtilValidate.isNotEmpty(op.getConsumes()) ? op.getConsumes() : MediaType.APPLICATION_JSON;
++                methodBuilder.consumes(opConsumes);
+             }
+             if (op.isAuth()) {
+                 methodBuilder.nameBindings(Secured.class);
+--

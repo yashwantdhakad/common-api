@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<test-suite suite-name="CommonApiTests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://ofbiz.apache.org/dtds/test-suite.xsd">
+
+    <!-- ── seed data required by tests ── -->
+    <test-case case-name="load-common-api-test-data">
+        <entity-xml action="load" entity-xml-url="component://common-api/testdef/data/CommonApiTestData.xml"/>
+    </test-case>
+
+    <!-- ── Lookup / reference data ── -->
+    <test-case case-name="lookup-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.LookupServicesTests"/>
+    </test-case>
+
+    <!-- ── Customer ── -->
+    <test-case case-name="customer-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.CustomerServicesTests"/>
+    </test-case>
+
+    <!-- ── Product ── -->
+    <test-case case-name="product-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.ProductServicesTests"/>
+    </test-case>
+
+    <!-- ── Product Features & Feature Groups ── -->
+    <test-case case-name="product-feature-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.ProductFeatureServicesTests"/>
+    </test-case>
+
+    <!-- ── Supplier ── -->
+    <test-case case-name="supplier-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.SupplierServicesTests"/>
+    </test-case>
+
+    <!-- ── Facility ── -->
+    <test-case case-name="facility-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.FacilityServicesTests"/>
+    </test-case>
+
+    <!-- ── Inventory / Asset ── -->
+    <test-case case-name="inventory-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.InventoryServicesTests"/>
+    </test-case>
+
+    <!-- ── Order / PO ── -->
+    <test-case case-name="order-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.OrderServicesTests"/>
+    </test-case>
+
+    <!-- ── Returns ── -->
+    <test-case case-name="return-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.ReturnServicesTests"/>
+    </test-case>
+
+    <!-- ── User / Auth ── -->
+    <test-case case-name="user-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.UserServicesTests"/>
+    </test-case>
+
+    <!-- ── Accounting ── -->
+    <test-case case-name="accounting-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.AccountingServicesTests"/>
+    </test-case>
+
+    <!-- ── Manufacturing ── -->
+    <test-case case-name="manufacturing-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.ManufacturingServicesTests"/>
+    </test-case>
+
+    <!-- ── Warehouse / Cycle-Count / MRP ── -->
+    <test-case case-name="warehouse-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.WarehouseServicesTests"/>
+    </test-case>
+
+    <!-- ── Finance / Accounting Transactions ── -->
+    <test-case case-name="finance-services">
+        <junit-test-suite class-name="org.apache.ofbiz.commonapi.test.FinanceServicesTests"/>
+    </test-case>
+
+</test-suite>

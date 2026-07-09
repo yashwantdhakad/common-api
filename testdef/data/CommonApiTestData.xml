@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<entity-engine-xml>
+
+    <!-- Test Party (Person) used by customer tests -->
+    <Party partyId="TST_CUST_001" partyTypeId="PERSON" statusId="PARTY_ENABLED"/>
+    <Person partyId="TST_CUST_001" firstName="Test" lastName="Customer"/>
+    <PartyRole partyId="TST_CUST_001" roleTypeId="CUSTOMER"/>
+
+    <!-- Test Party (Group) used by supplier tests -->
+    <Party partyId="TST_SUP_001" partyTypeId="PARTY_GROUP" statusId="PARTY_ENABLED"/>
+    <PartyGroup partyId="TST_SUP_001" groupName="Test Supplier Co"/>
+    <PartyRole partyId="TST_SUP_001" roleTypeId="SUPPLIER"/>
+
+    <!-- Test Product used by product / inventory / return tests -->
+    <Product productId="TST_PROD_001"
+             productTypeId="FINISHED_GOOD"
+             productName="Test Product Alpha"
+             internalName="test-product-alpha"
+             isVirtual="N"
+             isVariant="N"/>
+
+    <!-- Test Facility used by facility / inventory tests -->
+    <Facility facilityId="TST_FAC_001"
+              facilityTypeId="WAREHOUSE"
+              facilityName="Test Warehouse"
+              ownerPartyId="Company"/>
+    <!-- Test Inventory Item for inventory service tests -->
+    <InventoryItem inventoryItemId="TST_INV_001"
+                   inventoryItemTypeId="NON_SERIAL_INV_ITEM"
+                   productId="TST_PROD_001"
+                   facilityId="TST_FAC_001"
+                   statusId="INV_AVAILABLE"
+                   quantityOnHandTotal="100"
+                   availableToPromiseTotal="100"
+                   unitCost="10.00"
+                   currencyUomId="USD"/>
+
+</entity-engine-xml>

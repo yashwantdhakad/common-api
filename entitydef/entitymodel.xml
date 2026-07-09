@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<entitymodel xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://ofbiz.apache.org/dtds/entitymodel.xsd">
+
+    <!-- Extend Lot with metallurgical traceability fields -->
+    <extend-entity entity-name="Lot">
+        <field name="heatNumber" type="id-long"/>
+        <field name="steelGrade" type="id-long"/>
+        <field name="millCertNumber" type="id-long"/>
+        <field name="manufacturer" type="id-long"/>
+        <field name="yieldStrength" type="floating-point"/>
+    </extend-entity>
+
+    <!-- Custom entity for arbitrary lot key-value attributes (e.g., mill cert URL) -->
+    <entity entity-name="LotAttribute"
+            package-name="org.apache.ofbiz.product.inventory"
+            title="Lot Attribute">
+        <field name="lotId" type="id"/>
+        <field name="attrName" type="id-long"/>
+        <field name="attrValue" type="long-varchar"/>
+        <field name="attrDescription" type="very-long"/>
+        <prim-key field="lotId"/>
+        <prim-key field="attrName"/>
+        <relation type="one" rel-entity-name="Lot">
+            <key-map field-name="lotId"/>
+        </relation>
+    </entity>
+
+    <!-- Extend InventoryItem with parent linkage for cut-section genealogy -->
+    <!-- Extend InventoryItem with parent linkage for cut-section genealogy -->
+    <extend-entity entity-name="InventoryItem">
+        <field name="parentInventoryItemId" type="id-long"/>
+    </extend-entity>
+
+    <!-- Extend Facility with requireInspection flag -->
+    <extend-entity entity-name="Facility">
+        <field name="requireInspection" type="indicator"/>
+    </extend-entity>
+
+    <!-- Extend Product with requireInspection flag -->
+    <extend-entity entity-name="Product">
+        <field name="requireInspection" type="indicator"/>
+    </extend-entity>
+
+    <extend-entity entity-name="ReturnItem">
+        <field name="receivedQuantity" type="fixed-point"/>
+    </extend-entity>
+
+    <!-- Execution checklist entries recorded against a manufacturing job. -->
+    <entity entity-name="WorkEffortChecklist"
+            package-name="org.apache.ofbiz.workeffort.workeffort"
+            title="Work Effort Execution Checklist Item">
+        <field name="checklistItemId" type="id"/>
+        <field name="workEffortId" type="id"/>
+        <field name="category" type="id-long"/>
+        <field name="statusId" type="id"/>
+        <field name="quantity" type="fixed-point"/>
+        <field name="note" type="very-long"/>
+        <field name="recordedAt" type="date-time"/>
+        <field name="userLoginId" type="id-long"/>
+        <prim-key field="checklistItemId"/>
+        <relation type="one" rel-entity-name="WorkEffort">
+            <key-map field-name="workEffortId"/>
+        </relation>
+    </entity>
+
+    <!-- Ad-hoc labor and miscellaneous costs captured against a repair job. -->
+    <entity entity-name="WorkEffortCost"
+            package-name="org.apache.ofbiz.workeffort.workeffort"
+            title="Work Effort Actual Cost">
+        <field name="workEffortId" type="id"/>
+        <field name="costComponentTypeId" type="id"/>
+        <field name="fromDate" type="date-time"/>
+        <field name="cost" type="currency-amount"/>
+        <field name="currencyUomId" type="id"/>
+        <field name="description" type="description"/>
+        <prim-key field="workEffortId"/>
+        <prim-key field="costComponentTypeId"/>
+        <prim-key field="fromDate"/>
+        <relation type="one" rel-entity-name="WorkEffort">
+            <key-map field-name="workEffortId"/>
+        </relation>
+        <relation type="one" rel-entity-name="CostComponentType">
+            <key-map field-name="costComponentTypeId"/>
+        </relation>
+        <relation type="one" rel-entity-name="Uom">
+            <key-map field-name="currencyUomId" rel-field-name="uomId"/>
+        </relation>
+    </entity>
+
+    <!-- Order Identification type (e.g. CUSTOMER_PO, EXTERNAL_REF) -->
+    <entity entity-name="OrderIdentificationType"
+            package-name="org.apache.ofbiz.order.order"
+            title="Order Identification Type">
+        <field name="orderIdentificationTypeId" type="id"/>
+        <field name="description" type="name"/>
+        <prim-key field="orderIdentificationTypeId"/>
+    </entity>
+
+    <!-- Alternate / external identifiers for an order -->
+    <entity entity-name="OrderIdentification"
+            package-name="org.apache.ofbiz.order.order"
+            title="Order Identification">
+        <field name="orderId" type="id"/>
+        <field name="orderIdentificationTypeId" type="id"/>
+        <field name="idValue" type="id-long"/>
+        <prim-key field="orderId"/>
+        <prim-key field="orderIdentificationTypeId"/>
+        <relation type="one" rel-entity-name="OrderHeader">
+            <key-map field-name="orderId"/>
+        </relation>
+        <relation type="one" rel-entity-name="OrderIdentificationType">
+            <key-map field-name="orderIdentificationTypeId"/>
+        </relation>
+    </entity>
+
+    <!-- Custom cycle count entities -->
+    <entity entity-name="InventoryCount"
+            package-name="org.apache.ofbiz.product.inventory"
+            title="Inventory Count Session">
+        <field name="inventoryCountId" type="id"/>
+        <field name="facilityId" type="id"/>
+        <field name="statusId" type="id"/>
+        <field name="uploadedByUserLogin" type="id-long"/>
+        <field name="createdDate" type="date-time"/>
+        <prim-key field="inventoryCountId"/>
+        <relation type="one" rel-entity-name="Facility">
+            <key-map field-name="facilityId"/>
+        </relation>
+        <relation type="one" rel-entity-name="UserLogin">
+            <key-map field-name="uploadedByUserLogin" rel-field-name="userLoginId"/>
+        </relation>
+    </entity>
+
+    <entity entity-name="InventoryCountItem"
+            package-name="org.apache.ofbiz.product.inventory"
+            title="Inventory Count Item">
+        <field name="inventoryCountId" type="id"/>
+        <field name="inventoryCountItemSeqId" type="id"/>
+        <field name="inventoryItemId" type="id"/>
+        <field name="itemStatusId" type="id"/>
+        <field name="locationSeqId" type="id"/>
+        <field name="productId" type="id"/>
+        <field name="productIdentifier" type="name"/>
+        <field name="quantity" type="fixed-point"/>
+        <prim-key field="inventoryCountId"/>
+        <prim-key field="inventoryCountItemSeqId"/>
+        <relation type="one" rel-entity-name="InventoryCount">
+            <key-map field-name="inventoryCountId"/>
+        </relation>
+        <relation type="one" rel-entity-name="InventoryItem">
+            <key-map field-name="inventoryItemId"/>
+        </relation>
+        <relation type="one" rel-entity-name="Product">
+            <key-map field-name="productId"/>
+        </relation>
+    </entity>
+
+    <entity entity-name="InventoryCountVariance"
+            package-name="org.apache.ofbiz.product.inventory"
+            title="Inventory Count Variance">
+        <field name="inventoryCountId" type="id"/>
+        <field name="inventoryCountItemSeqId" type="id"/>
+        <field name="inventoryItemId" type="id"/>
+        <field name="productId" type="id"/>
+        <field name="productIdentifier" type="name"/>
+        <field name="locationSeqId" type="id"/>
+        <field name="systemQuantityOnHand" type="fixed-point"/>
+        <field name="actualQuantityOnHand" type="fixed-point"/>
+        <field name="varianceQuantityOnHand" type="fixed-point"/>
+        <prim-key field="inventoryCountId"/>
+        <prim-key field="inventoryCountItemSeqId"/>
+        <relation type="one" rel-entity-name="InventoryCount">
+            <key-map field-name="inventoryCountId"/>
+        </relation>
+        <relation type="one" rel-entity-name="InventoryCountItem">
+            <key-map field-name="inventoryCountId"/>
+            <key-map field-name="inventoryCountItemSeqId"/>
+        </relation>
+        <relation type="one" rel-entity-name="InventoryItem">
+            <key-map field-name="inventoryItemId"/>
+        </relation>
+        <relation type="one" rel-entity-name="Product">
+            <key-map field-name="productId"/>
+        </relation>
+    </entity>
+
+</entitymodel>

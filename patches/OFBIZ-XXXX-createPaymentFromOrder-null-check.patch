@@ -1,0 +1,33 @@
+From: common-api contributors
+Date: 2026-07-04
+Subject: [PATCH] Fixed: NPE in createPaymentFromOrder when partyAccountingPreference is null
+
+When no accounting preferences are configured for an organization,
+getPartyAccountingPreferences returns a null partyAccountingPreference.
+The existing condition accessed .baseCurrencyUomId directly on this null
+value, causing a NullPointerException that aborted order payment creation.
+
+Add a null guard for partyAcctgPreference before accessing its fields.
+
+Affects: OFBiz accounting module — createPaymentFromOrder service
+Triggered when: order approval ECA fires createPaymentFromOrder and
+                the organization has no PartyAcctgPreference record.
+
+---
+ .../accounting/payment/PaymentServices.groovy        | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/applications/accounting/src/main/groovy/org/apache/ofbiz/accounting/payment/PaymentServices.groovy b/applications/accounting/src/main/groovy/org/apache/ofbiz/accounting/payment/PaymentServices.groovy
+index 8a58107cec..237fafd3fb 100644
+--- a/applications/accounting/src/main/groovy/org/apache/ofbiz/accounting/payment/PaymentServices.groovy
++++ b/applications/accounting/src/main/groovy/org/apache/ofbiz/accounting/payment/PaymentServices.groovy
+@@ -682,7 +682,7 @@ Map createPaymentFromOrder() {
+
+         Map result = run service: 'getPartyAccountingPreferences', with: [organizationPartyId: organizationPartyId]
+         GenericValue partyAcctgPreference = result.partyAccountingPreference
+-        if (partyAcctgPreference.baseCurrencyUomId &&
++        if (partyAcctgPreference && partyAcctgPreference.baseCurrencyUomId &&
+                 orderHeader.currencyUom == partyAcctgPreference.baseCurrencyUomId) {
+             parameters.currencyUomId = orderHeader.currencyUom
+             parameters.amount = orderHeader.grandTotal
+--

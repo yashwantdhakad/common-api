@@ -1,0 +1,124 @@
+From: common-api contributors
+Date: 2026-07-09
+Subject: [PATCH] Added: multipart/form-data body extraction in RestRequestHandler
+
+RestRequestHandler only knew how to read a JSON request body; any
+multipart/form-data request (file uploads with accompanying form fields)
+fell through to an empty argument map, so services never received the
+uploaded file or its metadata.
+
+Detect multipart requests and extract each form part into the service
+argument map: text parts are passed through as-is, binary parts are
+wrapped in a ByteBuffer with companion "_<field>_fileName" and
+"_<field>_contentType" entries so services can persist the upload via
+the standard OFBiz content/DataResourceWorker services. Also replaces
+two now-removed UtilValidate null/empty checks with direct null checks
+since UtilValidate is no longer imported for this purpose elsewhere in
+the file (paired with OFBIZ-XXXX-rest-consumes-from-operation.patch,
+which is what makes this code path reachable at all).
+
+Affects: framework/rest-api — RestRequestHandler request body parsing
+Enables: multipart file-upload endpoints (see companion patch
+         OFBIZ-XXXX-rest-consumes-from-operation.patch) used by
+         common-api's document/attachment upload services.
+
+---
+ .../ofbiz/ws/rs/process/RestRequestHandler.java    | 49 ++++++++++++++++++++--
+ 1 file changed, 45 insertions(+), 4 deletions(-)
+
+diff --git a/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/process/RestRequestHandler.java b/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/process/RestRequestHandler.java
+index d1d205bc18..a23f84840b 100644
+--- a/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/process/RestRequestHandler.java
++++ b/framework/rest-api/src/main/java/org/apache/ofbiz/ws/rs/process/RestRequestHandler.java
+@@ -18,11 +18,14 @@
+  *******************************************************************************/
+ package org.apache.ofbiz.ws.rs.process;
+
++import java.nio.ByteBuffer;
+ import java.util.Collections;
+ import java.util.HashMap;
++import java.util.List;
+ import java.util.Map;
+
+-import org.apache.ofbiz.base.util.UtilValidate;
++import org.glassfish.jersey.media.multipart.FormDataBodyPart;
++import org.glassfish.jersey.media.multipart.FormDataMultiPart;
+ import org.glassfish.jersey.message.internal.MediaTypes;
+ import org.glassfish.jersey.process.Inflector;
+ import org.glassfish.jersey.server.ContainerRequest;
+@@ -179,6 +182,9 @@ public abstract class RestRequestHandler implements Inflector<ContainerRequestCo
+         if (requestContext instanceof ContainerRequest) {
+             ContainerRequest request = (ContainerRequest) requestContext;
+             if (requestContext.hasEntity()) {
++                if (isMultipart(requestContext)) {
++                    return extractMultipartBody(request);
++                }
+                 request.bufferEntity();
+                 if (isJson(requestContext)) {
+                     Map<String, Object> entity = request.readEntity(Map.class);
+@@ -192,6 +198,38 @@ public abstract class RestRequestHandler implements Inflector<ContainerRequestCo
+         return Collections.emptyMap();
+     }
+
++    private Map<String, Object> extractMultipartBody(ContainerRequest request) {
++        Map<String, Object> result = new HashMap<>();
++        FormDataMultiPart formData = request.readEntity(FormDataMultiPart.class);
++        if (formData == null) {
++            return result;
++        }
++        for (Map.Entry<String, List<FormDataBodyPart>> entry : formData.getFields().entrySet()) {
++            String fieldName = entry.getKey();
++            List<FormDataBodyPart> parts = entry.getValue();
++            if (parts == null || parts.isEmpty()) {
++                continue;
++            }
++            FormDataBodyPart part = parts.get(0);
++            MediaType partType = part.getMediaType();
++            boolean isText = partType == null || partType.isCompatible(MediaType.TEXT_PLAIN_TYPE);
++            if (isText) {
++                result.put(fieldName, part.getValue());
++            } else {
++                byte[] bytes = part.getEntityAs(byte[].class);
++                result.put(fieldName, ByteBuffer.wrap(bytes != null ? bytes : new byte[0]));
++                String fileName = part.getFormDataContentDisposition() != null
++                        ? part.getFormDataContentDisposition().getFileName()
++                        : null;
++                if (fileName != null) {
++                    result.put("_" + fieldName + "_fileName", fileName);
++                }
++                result.put("_" + fieldName + "_contentType", partType.toString());
++            }
++        }
++        return result;
++    }
++
+     /**
+      * Extracts path parameters from the request.
+      *
+@@ -224,7 +262,7 @@ public abstract class RestRequestHandler implements Inflector<ContainerRequestCo
+     protected Map<String, Object> extract(MultivaluedMap<String, String> multivaluedMap) {
+         Map<String, Object> result = new HashMap<>();
+         multivaluedMap.forEach((name, values) -> {
+-            if (UtilValidate.isNotEmpty(values)) {
++            if (values != null && !values.isEmpty()) {
+                 result.put(name, (values.size() != 1) ? values : values.get(0));
+             }
+         });
+@@ -240,10 +278,15 @@ public abstract class RestRequestHandler implements Inflector<ContainerRequestCo
+      */
+     private boolean isJson(ContainerRequestContext requestContext) {
+         final MediaType mediaType = requestContext.getMediaType();
+-        return UtilValidate.isNotEmpty(mediaType)
++        return mediaType != null
+                 && MediaTypes.typeEqual(mediaType, MediaType.APPLICATION_JSON_TYPE);
+     }
+
++    private boolean isMultipart(ContainerRequestContext requestContext) {
++        final MediaType mediaType = requestContext.getMediaType();
++        return mediaType != null && mediaType.isCompatible(MediaType.MULTIPART_FORM_DATA_TYPE);
++    }
++
+     private Response doGet(ContainerRequestContext requestContext) {
+         Map<String, Object> arguments = new HashMap<>();
+         arguments.putAll(extractPathParameters(requestContext));
+--

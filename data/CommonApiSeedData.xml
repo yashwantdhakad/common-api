@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<entity-engine-xml>
+    <OrderType orderTypeId="SALES_QUOTE" description="Sales Quote" hasTable="N"/>
+    <OrderType orderTypeId="PURCHASE_QUOTE" description="Purchase Quote" hasTable="N"/>
+
+    <!-- Custom contact mech purpose types not in OFBiz standard seed -->
+    <ContactMechPurposeType contactMechPurposeTypeId="SHIPPING_EMAIL" description="Shipping Email Address" hasTable="N"/>
+
+    <!-- Order identification types -->
+    <OrderIdentificationType orderIdentificationTypeId="CUSTOMER_PO" description="Customer PO Number"/>
+    <OrderIdentificationType orderIdentificationTypeId="EXTERNAL_REF" description="External Reference"/>
+    <OrderIdentificationType orderIdentificationTypeId="SUPPLIER_REF" description="Supplier Reference"/>
+    <OrderIdentificationType orderIdentificationTypeId="INTERNAL_REF" description="Internal Reference"/>
+
+    <!-- Import purchase order landed-cost classifications -->
+    <OrderAdjustmentType orderAdjustmentTypeId="DUTY_FTZ_EXPENSE"
+                         description="Customs Duty / Free Trade Zone Expense" hasTable="N"/>
+    <OrderAdjustmentType orderAdjustmentTypeId="CUSTOMS_CLEARING"
+                         description="Customs Clearing Charges" hasTable="N"/>
+
+    <!-- Shipyard Disassembly Workflow — InventoryItem Status Codes -->
+    <StatusItem statusId="INV_PENDING_INSP"  statusTypeId="INV_SERIALIZED_STTS"
+                sequenceId="30" description="Pending Inspection"/>
+    <StatusItem statusId="INV_IN_REPAIR"     statusTypeId="INV_SERIALIZED_STTS"
+                sequenceId="50" description="In Active Repair"/>
+    <StatusItem statusId="INV_READY_INSTALL" statusTypeId="INV_SERIALIZED_STTS"
+                sequenceId="60" description="Ready for Installation"/>
+
+    <!-- Valid status transitions for the disassembly lifecycle -->
+    <!-- INV_AVAILABLE -> INV_PENDING_INSP (Send to Inspection) -->
+    <StatusValidChange statusId="INV_AVAILABLE"    statusIdTo="INV_PENDING_INSP"  transitionName="Send for Inspection"/>
+    <!-- INV_PENDING_INSP -> INV_NS_DEFECTIVE (Reject / Defective) -->
+    <StatusValidChange statusId="INV_PENDING_INSP" statusIdTo="INV_NS_DEFECTIVE"  transitionName="Mark Defective"/>
+    <!-- INV_PENDING_INSP -> INV_AVAILABLE (Accept / OK) -->
+    <StatusValidChange statusId="INV_PENDING_INSP" statusIdTo="INV_AVAILABLE"     transitionName="Accept — No Repair Needed"/>
+    <!-- INV_NS_DEFECTIVE -> INV_IN_REPAIR (Start Disassembly/Repair) -->
+    <StatusValidChange statusId="INV_NS_DEFECTIVE"  statusIdTo="INV_IN_REPAIR"    transitionName="Start Disassembly/Repair"/>
+    <!-- INV_IN_REPAIR -> INV_READY_INSTALL (Repair Complete) -->
+    <StatusValidChange statusId="INV_IN_REPAIR"     statusIdTo="INV_READY_INSTALL" transitionName="Repair Complete"/>
+    <!-- INV_READY_INSTALL -> INV_AVAILABLE (Installed / Released) -->
+    <StatusValidChange statusId="INV_READY_INSTALL" statusIdTo="INV_AVAILABLE" transitionName="Installed / Released"/>
+
+    <!-- Custom return statuses for vendor/supplier reject workflow -->
+    <StatusItem statusId="RETURN_REJECTED"     statusTypeId="ORDER_RETURN_STTS"  sequenceId="10" description="Rejected"/>
+    <StatusItem statusId="SUP_RETURN_REJECTED" statusTypeId="PORDER_RETURN_STTS" sequenceId="10" description="Rejected"/>
+    <StatusValidChange statusId="RETURN_REQUESTED"     statusIdTo="RETURN_REJECTED"     transitionName="Return Rejected"/>
+    <StatusValidChange statusId="SUP_RETURN_REQUESTED" statusIdTo="SUP_RETURN_REJECTED" transitionName="Return Rejected"/>
+
+    <!-- Custom WorkEffort purpose types -->
+    <WorkEffortPurposeType workEffortPurposeTypeId="WEPT_REPAIR"         description="Repair"/>
+    <WorkEffortPurposeType workEffortPurposeTypeId="WEPT_REFURBISH_RUN"  description="Refurbish Run"/>
+    <WorkEffortPurposeType workEffortPurposeTypeId="WEPT_DECOMPOSE_RUN"  description="Decompose Run"/>
+
+    <!-- Cost component types used for job cost tracking -->
+    <CostComponentType costComponentTypeId="LABOR_SETUP"  description="Labor – Setup"/>
+    <CostComponentType costComponentTypeId="LABOR_RUN"    description="Labor – Running"/>
+    <CostComponentType costComponentTypeId="OVERHEAD"     description="Overhead"/>
+    <CostComponentType costComponentTypeId="MISC"         description="Miscellaneous"/>
+
+    <!-- Content types for document attachments (OFBiz seeds OrderContentType
+         DOCUMENT but not the work-effort/product equivalents) -->
+    <WorkEffortContentType workEffortContentTypeId="DOCUMENT" description="Document"/>
+    <ProductContentType productContentTypeId="DOCUMENT" description="Document" hasTable="N"/>
+
+    <!-- Bootstrap admin account for seed-only loads; demo data may also refresh these rows later -->
+    <Party partyId="admin" partyTypeId="PERSON" statusId="PARTY_ENABLED"/>
+    <Person firstName="THE" lastName="ADMINISTRATOR" middleName="PRIVILEGED" partyId="admin" personalTitle="Mr."/>
+    <PartyRole partyId="admin" roleTypeId="BUYER"/>
+    <PartyRole partyId="admin" roleTypeId="MANAGER"/>
+    <PartyRole partyId="admin" roleTypeId="ORDER_CLERK"/>
+    <PartyRole partyId="admin" roleTypeId="SHIPMENT_CLERK"/>
+    <PartyRole partyId="admin" roleTypeId="SALES_REP"/>
+    <PartyRole partyId="admin" roleTypeId="_NA_"/>
+    <PartyStatus partyId="admin" statusId="PARTY_ENABLED" statusDate="2001-01-01 12:00:00.0"/>
+    <UserLogin userLoginId="admin" userFullName="THE ADMINISTRATOR" partyId="admin"/>
+
+    <!-- ── Email notification templates (admin screen) ── -->
+    <EmailTemplateSetting emailTemplateSettingId="ERP_ORDER_CONFIRM" emailType="PRDS_ODR_CONFIRM"
+        description="Order confirmation email" fromAddress="noreply@example.com"
+        subject="Order ${orderId} confirmed" contentType="text/html"/>
+    <DataResource dataResourceId="ERP_ORDER_CONFIRM_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_ORDER_CONFIRM_BODY"
+        textData="&lt;p&gt;Dear ${customerName},&lt;/p&gt;&lt;p&gt;Your order ${orderId} has been confirmed. Total: ${orderTotal}.&lt;/p&gt;"/>
+    <DataResource dataResourceId="ERP_ORDER_CONFIRM_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_ORDER_CONFIRM_VARS" textData="customerName,orderId,orderTotal"/>
+
+    <EmailTemplateSetting emailTemplateSettingId="ERP_SHIP_CONFIRM" emailType="PRDS_ODR_COMPLETE"
+        description="Shipment confirmation email" fromAddress="noreply@example.com"
+        subject="Your order ${orderId} has shipped" contentType="text/html"/>
+    <DataResource dataResourceId="ERP_SHIP_CONFIRM_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_SHIP_CONFIRM_BODY"
+        textData="&lt;p&gt;Dear ${customerName},&lt;/p&gt;&lt;p&gt;Shipment ${shipmentId} for order ${orderId} is on its way.&lt;/p&gt;"/>
+    <DataResource dataResourceId="ERP_SHIP_CONFIRM_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_SHIP_CONFIRM_VARS" textData="customerName,orderId,shipmentId"/>
+
+    <EmailTemplateSetting emailTemplateSettingId="ERP_INVOICE_NOTICE" emailType="PRDS_ODR_BACKORDER"
+        description="Invoice notification email" fromAddress="billing@example.com"
+        subject="Invoice ${invoiceId} is available" contentType="text/html"/>
+    <DataResource dataResourceId="ERP_INVOICE_NOTICE_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_INVOICE_NOTICE_BODY"
+        textData="&lt;p&gt;Dear ${customerName},&lt;/p&gt;&lt;p&gt;Invoice ${invoiceId} for ${invoiceTotal} is ready.&lt;/p&gt;"/>
+    <DataResource dataResourceId="ERP_INVOICE_NOTICE_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_INVOICE_NOTICE_VARS" textData="customerName,invoiceId,invoiceTotal"/>
+</entity-engine-xml>
