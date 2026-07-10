@@ -796,6 +796,9 @@ under the License.
         <operation verb="get" path="/{workEffortId}" description="Get job details">
             <service name="getJob"/>
         </operation>
+        <operation verb="put" path="/{workEffortId}" description="Update job details or estimated quantity to produce">
+            <service name="updateJob"/>
+        </operation>
         <operation verb="get" path="/{workEffortId}/job-card/pdf" description="Get job card PDF">
             <service name="getJobCardPdf"/>
         </operation>
@@ -839,6 +842,9 @@ under the License.
             <service name="addProductAssoc"/>
         </operation>
         <operation verb="put" path="/{assocId}" description="Update product assoc link">
+            <service name="updateCustomProductAssoc"/>
+        </operation>
+        <operation verb="patch" path="/{assocId}" description="Update product assoc link">
             <service name="updateCustomProductAssoc"/>
         </operation>
         <operation verb="post" path="/{assocId}/expire" description="Expire product assoc link">

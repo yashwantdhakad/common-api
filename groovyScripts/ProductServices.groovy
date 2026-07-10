@@ -519,6 +519,7 @@ def createProductAssoc() {
         reason           : parameters.reason ?: null,
         instruction      : parameters.instruction ?: null,
         sequenceNum      : parameters.sequenceNum ? parameters.sequenceNum as Long : null,
+        scrapFactor      : parameters.scrapFactor ? new BigDecimal(parameters.scrapFactor.toString()) : null,
     ])
     assoc.create()
 

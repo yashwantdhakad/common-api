@@ -68,7 +68,9 @@ import groovy.transform.Field
     "product-feature-types": new LookupDefinition(entityName: "ProductFeatureType", typeField: "parentTypeId",
         fields: ["productFeatureTypeId", "parentTypeId", "description"] as Set, orderBy: ["description"]),
     "variance-reasons": new LookupDefinition(entityName: "VarianceReason", typeField: null,
-        fields: ["varianceReasonId", "description"] as Set, orderBy: ["description"])
+        fields: ["varianceReasonId", "description"] as Set, orderBy: ["description"]),
+    "product-assoc-types": new LookupDefinition(entityName: "ProductAssocType", typeField: "parentTypeId",
+        fields: ["productAssocTypeId", "parentTypeId", "description"] as Set, orderBy: ["description"])
 ]
 
 def getStatusValidChanges() {

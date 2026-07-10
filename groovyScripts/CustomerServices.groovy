@@ -186,13 +186,26 @@ def getCustomer() {
         return ServiceUtil.returnError("Missing partyId")
     }
 
-    def party = EntityQuery.use(delegator).from("PartyAndPerson").where("partyId", partyId).queryOne()
+    def party = EntityQuery.use(delegator).from("Party").where("partyId", partyId).queryOne()
     if (!party) {
         return ServiceUtil.returnError("Customer not found: " + partyId)
     }
 
+    Map partyFields = party.getAllFields()
+    if ("PERSON".equals(party.partyTypeId)) {
+        def person = EntityQuery.use(delegator).from("Person").where("partyId", partyId).queryOne()
+        if (person) {
+            partyFields.putAll(person.getAllFields())
+        }
+    } else if ("PARTY_GROUP".equals(party.partyTypeId)) {
+        def partyGroup = EntityQuery.use(delegator).from("PartyGroup").where("partyId", partyId).queryOne()
+        if (partyGroup) {
+            partyFields.putAll(partyGroup.getAllFields())
+        }
+    }
+
     Map customerDetail = [:]
-    customerDetail.party = party.getAllFields()
+    customerDetail.party = partyFields
     customerDetail.partyRoleList = EntityQuery.use(delegator).from("PartyRole").where("partyId", partyId).cache(true).queryList().collect { it.getAllFields() }
     customerDetail.pcaaList = EntityQuery.use(delegator).from("PartyClassification").where("partyId", partyId).cache(true).queryList().collect { it.getAllFields() }
     customerDetail.partyIdentificationList = EntityQuery.use(delegator).from("PartyIdentification").where("partyId", partyId).cache(true).queryList().collect { it.getAllFields() }

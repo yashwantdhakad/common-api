@@ -310,7 +310,9 @@ def updateProductAssoc() {
         }
         ctx.sequenceNum = sequenceNum
     }
-    copyIfPresent(parameters, ctx, "scrapFactor")
+    if (parameters.scrapFactor != null) {
+        ctx.scrapFactor = new BigDecimal(parameters.scrapFactor.toString())
+    }
     if (parameters.containsKey("instruction")) {
         ctx.instruction = parameters.instruction ?: ""
     }
@@ -1522,6 +1524,59 @@ def createJob() {
     result.workEffortId = productionRunId
     result.productionRunId = result.workEffortId
     result.job = [workEffortId: result.workEffortId]
+    return result
+}
+
+def updateJob() {
+    String workEffortId = normalizeText(parameters.workEffortId)
+    if (!workEffortId) {
+        return ServiceUtil.returnError("Missing workEffortId")
+    }
+    Map statusError = validateJobStatus(workEffortId, ["PRUN_CREATED", "PRUN_SCHEDULED"], "update job")
+    if (statusError) {
+        return statusError
+    }
+
+    BigDecimal quantity = parameters.quantity != null ? new BigDecimal(parameters.quantity.toString()) : null
+    if (quantity != null && quantity <= 0) {
+        return ServiceUtil.returnError("quantity must be greater than 0")
+    }
+
+    // Multi-output jobs record the produced quantity on a WorkEffortGoodStandard (PRUN_PROD_DELIV) row
+    // per productId rather than on the WorkEffort itself. If the caller targeted a specific productId
+    // that has its own row, update that row directly instead of the WorkEffort-level quantity.
+    String targetProductId = normalizeText(parameters.productId)
+    if (quantity != null && targetProductId) {
+        def deliverableWegs = EntityQuery.use(delegator).from("WorkEffortGoodStandard")
+                .where("workEffortId", workEffortId, "workEffortGoodStdTypeId", "PRUN_PROD_DELIV", "productId", targetProductId)
+                .queryFirst()
+        if (deliverableWegs) {
+            deliverableWegs.estimatedQuantity = quantity
+            delegator.store(deliverableWegs)
+            quantity = null
+        }
+    }
+
+    Timestamp startDate = parseTimestamp(parameters.estimatedStartDate)
+    Map ctx = [
+        productionRunId    : workEffortId,
+        workEffortName     : normalizeText(parameters.workEffortName),
+        description        : normalizeText(parameters.description),
+        facilityId         : normalizeText(parameters.facilityId),
+        estimatedStartDate : startDate,
+        quantity           : quantity,
+        userLogin          : parameters.userLogin
+    ].findAll { it.value != null }
+
+    if (ctx.size() > 2) {
+        Map serviceResult = dispatcher.runSync("updateProductionRun", ctx)
+        if (ServiceUtil.isError(serviceResult)) {
+            return serviceResult
+        }
+    }
+
+    Map result = ServiceUtil.returnSuccess()
+    result.workEffortId = workEffortId
     return result
 }
 

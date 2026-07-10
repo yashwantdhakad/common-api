@@ -85,5 +85,7 @@ class LookupServicesTests extends OFBizTestCase {
     void testGetLookupValues() {
         Map result = dispatcher.runSync('getLookupValues', [lookupName: 'order-item-types', userLogin: userLogin])
         assert ServiceUtil.isSuccess(result)
+        Map assocResult = dispatcher.runSync('getLookupValues', [lookupName: 'product-assoc-types', userLogin: userLogin])
+        assert ServiceUtil.isSuccess(assocResult)
     }
 }
