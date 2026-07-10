@@ -113,17 +113,23 @@ def updateFixedAsset() {
         return ServiceUtil.returnError("Fixed asset not found: " + fixedAssetId)
     }
 
-    copyIfPresent(parameters, fa, "fixedAssetTypeId")
-    copyIfPresent(parameters, fa, "parentFixedAssetId")
-    copyIfPresent(parameters, fa, "instanceOfProductId")
-    copyIfPresent(parameters, fa, "classEnumId")
-    copyIfPresent(parameters, fa, "fixedAssetName")
-    copyIfPresent(parameters, fa, "serialNumber")
-    copyIfPresent(parameters, fa, "locatedAtFacilityId")
-    copyIfPresent(parameters, fa, "currentStatusId")
-    if (parameters.purchaseCost) fa.purchaseCost = new BigDecimal(parameters.purchaseCost.toString())
-    if (parameters.salvageValue) fa.salvageValue = new BigDecimal(parameters.salvageValue.toString())
-    fa.store()
+    Map serviceCtx = [
+        fixedAssetId     : fixedAssetId,
+        fixedAssetTypeId : parameters.fixedAssetTypeId ?: fa.fixedAssetTypeId,
+        userLogin        : parameters.userLogin
+    ]
+    copyIfPresent(parameters, serviceCtx, "parentFixedAssetId")
+    copyIfPresent(parameters, serviceCtx, "instanceOfProductId")
+    copyIfPresent(parameters, serviceCtx, "classEnumId")
+    copyIfPresent(parameters, serviceCtx, "fixedAssetName")
+    copyIfPresent(parameters, serviceCtx, "serialNumber")
+    copyIfPresent(parameters, serviceCtx, "locatedAtFacilityId")
+    copyIfPresent(parameters, serviceCtx, "currentStatusId")
+    if (parameters.purchaseCost) serviceCtx.purchaseCost = new BigDecimal(parameters.purchaseCost.toString())
+    if (parameters.salvageValue) serviceCtx.salvageValue = new BigDecimal(parameters.salvageValue.toString())
+
+    Map svcResult = dispatcher.runSync("updateFixedAsset", serviceCtx)
+    if (ServiceUtil.isError(svcResult)) return svcResult
 
     Map result = ServiceUtil.returnSuccess()
     result.id = fixedAssetId.hashCode() & 0x7FFFFFFF
@@ -163,5 +169,12 @@ private void copyIfPresent(Map source, GenericValue target, String key) {
     Object value = source.get(key)
     if (value != null && value.toString().trim()) {
         target.set(key, value)
+    }
+}
+
+private void copyIfPresent(Map source, Map target, String key) {
+    Object value = source.get(key)
+    if (value != null && value.toString().trim()) {
+        target[key] = value
     }
 }

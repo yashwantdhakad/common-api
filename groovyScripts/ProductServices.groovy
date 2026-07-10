@@ -29,6 +29,7 @@ import org.apache.ofbiz.entity.GenericValue
 import java.sql.Timestamp
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 
@@ -346,7 +347,7 @@ def deleteCustomProduct() {
 def addProductPrice() {
     String productId = parameters.productId
     BigDecimal priceVal = parameters.price ? new BigDecimal(parameters.price.toString()) : BigDecimal.ZERO
-    Timestamp fromDateVal = parameters.fromDate ? Timestamp.valueOf(parameters.fromDate.toString()) : new Timestamp(System.currentTimeMillis())
+    Timestamp fromDateVal = parseTimestamp(parameters.fromDate) ?: new Timestamp(System.currentTimeMillis())
 
     Map ctx = [
         productId: productId,
@@ -390,7 +391,7 @@ def updateProductPrice() {
         ]
     } else {
         // Fallback: use passed parameters
-        Timestamp fromDateVal = parameters.fromDate ? Timestamp.valueOf(parameters.fromDate.toString()) : new Timestamp(System.currentTimeMillis())
+        Timestamp fromDateVal = parseTimestamp(parameters.fromDate) ?: new Timestamp(System.currentTimeMillis())
         ctx = [
             productId: productId,
             productPriceTypeId: parameters.productPriceTypeId ?: "DEFAULT_PRICE",
@@ -507,10 +508,9 @@ def createProductAssoc() {
     if (!productId || !productIdTo) {
         return ServiceUtil.returnError("Missing productId or productIdTo")
     }
-    Timestamp fromDateVal = parameters.fromDate ? Timestamp.valueOf(parameters.fromDate.toString().replace('T', ' ').take(19)) : new Timestamp(System.currentTimeMillis())
+    Timestamp fromDateVal = parseTimestamp(parameters.fromDate) ?: new Timestamp(System.currentTimeMillis())
 
-    // Use entity engine directly to avoid calling ourselves recursively
-    GenericValue assoc = delegator.makeValue("ProductAssoc", [
+    Map svcIn = [
         productId        : productId,
         productIdTo      : productIdTo,
         productAssocTypeId: productAssocTypeId,
@@ -520,8 +520,10 @@ def createProductAssoc() {
         instruction      : parameters.instruction ?: null,
         sequenceNum      : parameters.sequenceNum ? parameters.sequenceNum as Long : null,
         scrapFactor      : parameters.scrapFactor ? new BigDecimal(parameters.scrapFactor.toString()) : null,
-    ])
-    assoc.create()
+        userLogin        : parameters.userLogin
+    ].findAll { it.value != null }
+    Map svcResult = dispatcher.runSync("createProductAssoc", svcIn)
+    if (ServiceUtil.isError(svcResult)) return svcResult
 
     Map result = ServiceUtil.returnSuccess()
     result.fromDate = fromDateVal
@@ -622,16 +624,20 @@ def createGoodIdentification() {
     String goodIdentificationTypeId = parameters.goodIdentificationTypeId
     String productId = parameters.productId
 
-    GenericValue gi = delegator.makeValue("GoodIdentification", [
+    Map svcResult = dispatcher.runSync("createGoodIdentification", [
         productId: productId,
         goodIdentificationTypeId: goodIdentificationTypeId,
-        idValue: idValue
+        idValue: idValue,
+        userLogin: parameters.userLogin
     ])
-    gi.create()
+    if (ServiceUtil.isError(svcResult)) return svcResult
+
+    def gi = EntityQuery.use(delegator).from("GoodIdentification")
+        .where("productId", productId, "goodIdentificationTypeId", goodIdentificationTypeId).queryOne()
 
     Map result = ServiceUtil.returnSuccess()
-    result.putAll(gi.getAllFields())
-    result.id = (gi.productId + "::" + gi.goodIdentificationTypeId).hashCode() & 0x7FFFFFFF
+    if (gi) result.putAll(gi.getAllFields())
+    result.id = (productId + "::" + goodIdentificationTypeId).hashCode() & 0x7FFFFFFF
     return result
 }
 
@@ -650,29 +656,47 @@ def updateGoodIdentification() {
 
     if (gi) {
         if (gi.goodIdentificationTypeId != goodIdentificationTypeId) {
-            gi.remove()
-            gi = delegator.makeValue("GoodIdentification", [
+            Map deleteResult = dispatcher.runSync("deleteGoodIdentification", [
+                productId: gi.productId,
+                goodIdentificationTypeId: gi.goodIdentificationTypeId,
+                userLogin: parameters.userLogin
+            ])
+            if (ServiceUtil.isError(deleteResult)) return deleteResult
+            Map createResult = dispatcher.runSync("createGoodIdentification", [
                 productId: productId,
                 goodIdentificationTypeId: goodIdentificationTypeId,
-                idValue: idValue
+                idValue: idValue,
+                userLogin: parameters.userLogin
             ])
-            gi.create()
+            if (ServiceUtil.isError(createResult)) return createResult
+            gi = EntityQuery.use(delegator).from("GoodIdentification")
+                .where("productId", productId, "goodIdentificationTypeId", goodIdentificationTypeId).queryOne()
         } else {
-            gi.idValue = idValue
-            gi.store()
+            Map updateResult = dispatcher.runSync("updateGoodIdentification", [
+                productId: gi.productId,
+                goodIdentificationTypeId: gi.goodIdentificationTypeId,
+                idValue: idValue,
+                userLogin: parameters.userLogin
+            ])
+            if (ServiceUtil.isError(updateResult)) return updateResult
+            gi = EntityQuery.use(delegator).from("GoodIdentification")
+                .where("productId", productId, "goodIdentificationTypeId", goodIdentificationTypeId).queryOne()
         }
     } else {
-        gi = delegator.makeValue("GoodIdentification", [
+        Map createResult = dispatcher.runSync("createGoodIdentification", [
             productId: productId,
             goodIdentificationTypeId: goodIdentificationTypeId,
-            idValue: idValue
+            idValue: idValue,
+            userLogin: parameters.userLogin
         ])
-        gi.create()
+        if (ServiceUtil.isError(createResult)) return createResult
+        gi = EntityQuery.use(delegator).from("GoodIdentification")
+            .where("productId", productId, "goodIdentificationTypeId", goodIdentificationTypeId).queryOne()
     }
 
     Map result = ServiceUtil.returnSuccess()
-    result.putAll(gi.getAllFields())
-    result.id = (gi.productId + "::" + gi.goodIdentificationTypeId).hashCode() & 0x7FFFFFFF
+    if (gi) result.putAll(gi.getAllFields())
+    result.id = (productId + "::" + goodIdentificationTypeId).hashCode() & 0x7FFFFFFF
     return result
 }
 
@@ -686,7 +710,12 @@ def deleteGoodIdentification() {
         List list = EntityQuery.use(delegator).from("GoodIdentification").queryList() ?: []
         def target = list.find { ((it.productId + "::" + it.goodIdentificationTypeId).hashCode() & 0x7FFFFFFF) == hash }
         if (target) {
-            target.remove()
+            Map deleteResult = dispatcher.runSync("deleteGoodIdentification", [
+                productId: target.productId,
+                goodIdentificationTypeId: target.goodIdentificationTypeId,
+                userLogin: parameters.userLogin
+            ])
+            if (ServiceUtil.isError(deleteResult)) return deleteResult
         }
     } else if (idStr) {
         // Fallback: treat as direct goodIdentificationTypeId string + productId
@@ -694,7 +723,14 @@ def deleteGoodIdentification() {
         if (productId) {
             def target = EntityQuery.use(delegator).from("GoodIdentification")
                 .where("productId", productId, "goodIdentificationTypeId", idStr).queryOne()
-            if (target) target.remove()
+            if (target) {
+                Map deleteResult = dispatcher.runSync("deleteGoodIdentification", [
+                    productId: target.productId,
+                    goodIdentificationTypeId: target.goodIdentificationTypeId,
+                    userLogin: parameters.userLogin
+                ])
+                if (ServiceUtil.isError(deleteResult)) return deleteResult
+            }
         }
     }
     return ServiceUtil.returnSuccess()
@@ -804,15 +840,13 @@ def deleteSupplierProduct() {
 }
 
 def createProductFeatureApplication() {
-    Timestamp fromDate = parameters.fromDate
-        ? Timestamp.valueOf(parameters.fromDate.toString())
-        : new Timestamp(System.currentTimeMillis())
+    Timestamp fromDate = parseTimestamp(parameters.fromDate) ?: new Timestamp(System.currentTimeMillis())
     Map serviceResult = dispatcher.runSync("applyFeatureToProduct", [
         productId: parameters.productId,
         productFeatureId: parameters.productFeatureId,
         productFeatureApplTypeId: parameters.productFeatureApplTypeId,
         fromDate: fromDate,
-        sequenceNum: toBigDecimal(parameters.sequenceNum),
+        sequenceNum: parameters.sequenceNum != null ? Long.valueOf(parameters.sequenceNum.toString()) : null,
         amount: toBigDecimal(parameters.amount),
         userLogin: parameters.userLogin
     ].findAll { it.value != null })
@@ -1010,7 +1044,7 @@ def getProductFeatureGroup() {
     List featureMaps = features.collect { fa ->
         def feat = EntityQuery.use(delegator).from("ProductFeature").where("productFeatureId", fa.productFeatureId).cache(true).queryOne()
         [
-            id                  : productFeatureGroupId + "::" + fa.productFeatureId,
+            id                  : productFeatureGroupApplKey(fa),
             productFeatureGroupId: productFeatureGroupId,
             productFeatureId    : fa.productFeatureId,
             description         : feat?.description,
@@ -1052,32 +1086,41 @@ def updateProductFeatureGroup() {
 //  ProductFeatureGroupAppl (group ↔ feature links)
 // ─────────────────────────────────────────────
 def createProductFeatureGroupAppl() {
+    String productFeatureGroupId = parameters.productFeatureGroupId
+    String productFeatureId = parameters.productFeatureId
     Map svcIn = [
-        productFeatureGroupId: parameters.productFeatureGroupId,
-        productFeatureId     : parameters.productFeatureId,
+        productFeatureGroupId: productFeatureGroupId,
+        productFeatureId     : productFeatureId,
         userLogin            : parameters.userLogin
     ]
-    if (parameters.fromDate)   svcIn.fromDate   = parameters.fromDate instanceof String ? Timestamp.valueOf(parameters.fromDate) : parameters.fromDate
-    if (parameters.sequenceNum != null) svcIn.sequenceNum = new BigDecimal(parameters.sequenceNum.toString())
+    if (parameters.fromDate) svcIn.fromDate = parseTimestamp(parameters.fromDate)
+    if (parameters.sequenceNum != null) svcIn.sequenceNum = Long.valueOf(parameters.sequenceNum.toString())
 
     Map svcResult = dispatcher.runSync("createProductFeatureGroupAppl", svcIn)
     if (ServiceUtil.isError(svcResult)) return svcResult
+    def application = findProductFeatureGroupAppl(productFeatureGroupId, productFeatureId, svcIn.fromDate)
     Map result = ServiceUtil.returnSuccess()
-    result.id = svcResult.productFeatureGroupId + "::" + svcResult.productFeatureId
+    result.id = application ? productFeatureGroupApplKey(application) : productFeatureGroupId + "::" + productFeatureId
     return result
 }
 
 def updateProductFeatureGroupAppl() {
     String id = parameters.id
     if (!id || !id.contains("::")) return ServiceUtil.returnError("id is required (format: groupId::featureId)")
-    List parts = id.split("::", 2)
+    List parts = id.split("::")
+    Timestamp fromDate = parts.size() >= 3 ? new Timestamp(Long.parseLong(parts[2])) : null
+    def existing = findProductFeatureGroupAppl(parts[0], parts[1], fromDate)
+    if (!existing) {
+        return ServiceUtil.returnError("ProductFeatureGroupAppl not found for id: " + id)
+    }
     Map svcIn = [
-        productFeatureGroupId: parts[0],
-        productFeatureId     : parts[1],
+        productFeatureGroupId: existing.productFeatureGroupId,
+        productFeatureId     : existing.productFeatureId,
+        fromDate             : existing.fromDate,
         userLogin            : parameters.userLogin
     ]
-    if (parameters.sequenceNum != null) svcIn.sequenceNum = new BigDecimal(parameters.sequenceNum.toString())
-    if (parameters.thruDate)            svcIn.thruDate    = parameters.thruDate instanceof String ? Timestamp.valueOf(parameters.thruDate) : parameters.thruDate
+    if (parameters.sequenceNum != null) svcIn.sequenceNum = Long.valueOf(parameters.sequenceNum.toString())
+    if (parameters.thruDate) svcIn.thruDate = parseTimestamp(parameters.thruDate)
 
     Map svcResult = dispatcher.runSync("updateProductFeatureGroupAppl", svcIn)
     return ServiceUtil.isError(svcResult) ? svcResult : ServiceUtil.returnSuccess()
@@ -1087,30 +1130,39 @@ def updateProductFeatureGroupAppl() {
 //  ProductFeatureCatGrpAppl (category ↔ group links)
 // ─────────────────────────────────────────────
 def createProductFeatureCatGrpAppl() {
+    String productCategoryId = parameters.productCategoryId
+    String productFeatureGroupId = parameters.productFeatureGroupId
     Map svcIn = [
-        productCategoryId    : parameters.productCategoryId,
-        productFeatureGroupId: parameters.productFeatureGroupId,
+        productCategoryId    : productCategoryId,
+        productFeatureGroupId: productFeatureGroupId,
         userLogin            : parameters.userLogin
     ]
-    if (parameters.fromDate) svcIn.fromDate = parameters.fromDate instanceof String ? Timestamp.valueOf(parameters.fromDate) : parameters.fromDate
+    if (parameters.fromDate) svcIn.fromDate = parseTimestamp(parameters.fromDate)
 
     Map svcResult = dispatcher.runSync("createProductFeatureCatGrpAppl", svcIn)
     if (ServiceUtil.isError(svcResult)) return svcResult
+    def application = findProductFeatureCatGrpAppl(productCategoryId, productFeatureGroupId, svcIn.fromDate)
     Map result = ServiceUtil.returnSuccess()
-    result.id = svcResult.productCategoryId + "::" + svcResult.productFeatureGroupId
+    result.id = application ? productFeatureCatGrpApplKey(application) : productCategoryId + "::" + productFeatureGroupId
     return result
 }
 
 def updateProductFeatureCatGrpAppl() {
     String id = parameters.id
     if (!id || !id.contains("::")) return ServiceUtil.returnError("id is required (format: categoryId::groupId)")
-    List parts = id.split("::", 2)
+    List parts = id.split("::")
+    Timestamp fromDate = parts.size() >= 3 ? new Timestamp(Long.parseLong(parts[2])) : null
+    def existing = findProductFeatureCatGrpAppl(parts[0], parts[1], fromDate)
+    if (!existing) {
+        return ServiceUtil.returnError("ProductFeatureCatGrpAppl not found for id: " + id)
+    }
     Map svcIn = [
-        productCategoryId    : parts[0],
-        productFeatureGroupId: parts[1],
+        productCategoryId    : existing.productCategoryId,
+        productFeatureGroupId: existing.productFeatureGroupId,
+        fromDate             : existing.fromDate,
         userLogin            : parameters.userLogin
     ]
-    if (parameters.thruDate) svcIn.thruDate = parameters.thruDate instanceof String ? Timestamp.valueOf(parameters.thruDate) : parameters.thruDate
+    if (parameters.thruDate) svcIn.thruDate = parseTimestamp(parameters.thruDate)
 
     Map svcResult = dispatcher.runSync("updateProductFeatureCatGrpAppl", svcIn)
     return ServiceUtil.isError(svcResult) ? svcResult : ServiceUtil.returnSuccess()
@@ -1195,6 +1247,48 @@ private def findProductFeatureApplication(Object id) {
     return applications.find { productFeatureApplKey(it) == requestedKey }
 }
 
+private String productFeatureGroupApplKey(def application) {
+    return [
+        application.productFeatureGroupId,
+        application.productFeatureId,
+        application.fromDate?.time
+    ].join("::")
+}
+
+private def findProductFeatureGroupAppl(String productFeatureGroupId, String productFeatureId, Timestamp fromDate) {
+    if (!productFeatureGroupId || !productFeatureId) {
+        return null
+    }
+    def query = EntityQuery.use(delegator).from("ProductFeatureGroupAppl")
+        .where("productFeatureGroupId", productFeatureGroupId, "productFeatureId", productFeatureId)
+    List applications = query.orderBy("-fromDate").queryList() ?: []
+    if (fromDate) {
+        return applications.find { it.fromDate == fromDate }
+    }
+    return applications.find { !it.thruDate } ?: applications.find()
+}
+
+private String productFeatureCatGrpApplKey(def application) {
+    return [
+        application.productCategoryId,
+        application.productFeatureGroupId,
+        application.fromDate?.time
+    ].join("::")
+}
+
+private def findProductFeatureCatGrpAppl(String productCategoryId, String productFeatureGroupId, Timestamp fromDate) {
+    if (!productCategoryId || !productFeatureGroupId) {
+        return null
+    }
+    def query = EntityQuery.use(delegator).from("ProductFeatureCatGrpAppl")
+        .where("productCategoryId", productCategoryId, "productFeatureGroupId", productFeatureGroupId)
+    List applications = query.orderBy("-fromDate").queryList() ?: []
+    if (fromDate) {
+        return applications.find { it.fromDate == fromDate }
+    }
+    return applications.find { !it.thruDate } ?: applications.find()
+}
+
 private BigDecimal toBigDecimal(Object value) {
     return value == null || value.toString().trim().isEmpty()
         ? null
@@ -1205,6 +1299,12 @@ private Timestamp parseTimestamp(Object value) {
     if (value == null || value.toString().trim().isEmpty()) return null
     if (value instanceof Timestamp) return (Timestamp) value
     String text = value.toString().trim()
+    if (text ==~ /\d{4}-\d{2}-\d{2}/) {
+        return Timestamp.valueOf(LocalDate.parse(text).atStartOfDay())
+    }
+    if (text ==~ /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,9})?/) {
+        return Timestamp.valueOf(text)
+    }
     try {
         return Timestamp.from(Instant.parse(text))
     } catch (Exception ignored) {

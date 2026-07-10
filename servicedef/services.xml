@@ -3322,6 +3322,7 @@ under the License.
         <attribute name="productId" type="String" mode="OUT" optional="true"/>
         <attribute name="goodIdentificationTypeId" type="String" mode="OUT" optional="true"/>
         <attribute name="idValue" type="String" mode="OUT" optional="true"/>
+        <attribute name="id" type="Integer" mode="OUT" optional="true"/>
     </service>
 
     <service name="updateCustomGoodIdentification" engine="groovy"

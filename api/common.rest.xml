@@ -400,7 +400,7 @@ under the License.
             <service name="getFacility"/>
         </operation>
         <operation verb="put" path="/{facilityId}" description="Update facility">
-            <service name="apiUpdateFacility"/>
+            <service name="updateFacility"/>
         </operation>
         <operation verb="put" path="/{facilityId}/address" description="Update facility address">
             <service name="updateFacilityAddress"/>
@@ -422,7 +422,7 @@ under the License.
             </operation>
         </resource>
         <operation verb="post" description="Create facility location">
-            <service name="apiCreateFacilityLocation"/>
+            <service name="createFacilityLocation"/>
         </operation>
         <operation verb="put" path="/{id}" description="Update facility location">
             <service name="apiUpdateFacilityLocation"/>

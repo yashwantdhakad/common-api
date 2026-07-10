@@ -86,6 +86,7 @@ def createGlAccount() {
     copyIfPresent(parameters, ctx, "description")
     copyIfPresent(parameters, ctx, "productId")
     copyIfPresent(parameters, ctx, "externalId")
+    applyGlAccountDefaults(ctx)
 
     Map serviceResult = dispatcher.runSync("createGlAccount", ctx)
     if (ServiceUtil.isError(serviceResult)) {
@@ -158,7 +159,13 @@ def deleteGlAccount() {
     }
 
     if (matching) {
-        matching.remove()
+        Map serviceResult = dispatcher.runSync("deleteGlAccount", [
+            glAccountId: matching.glAccountId,
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(serviceResult)) {
+            return serviceResult
+        }
     }
 
     return ServiceUtil.returnSuccess()
@@ -623,5 +630,26 @@ private void copyIfPresent(Map source, Map target, String key) {
     Object value = source.get(key)
     if (value != null && value.toString().trim()) {
         target.put(key, value)
+    }
+}
+
+private void applyGlAccountDefaults(Map ctx) {
+    def parent = null
+    if (ctx.parentGlAccountId) {
+        parent = EntityQuery.use(delegator).from("GlAccount")
+            .where("glAccountId", ctx.parentGlAccountId).cache(true).queryOne()
+    }
+
+    if (!ctx.glAccountTypeId) {
+        ctx.glAccountTypeId = parent?.glAccountTypeId ?: "CURRENT_ASSET"
+    }
+    if (!ctx.glAccountClassId) {
+        ctx.glAccountClassId = parent?.glAccountClassId ?: "CASH_EQUIVALENT"
+    }
+    if (!ctx.glResourceTypeId) {
+        ctx.glResourceTypeId = parent?.glResourceTypeId ?: "MONEY"
+    }
+    if (!ctx.accountName) {
+        ctx.accountName = ctx.description ?: ctx.accountCode ?: ctx.glAccountId
     }
 }

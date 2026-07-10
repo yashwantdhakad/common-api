@@ -1381,7 +1381,7 @@ def createLot() {
         }
     }
 
-    GenericValue lot = delegator.makeValue("Lot", [
+    Map serviceCtx = [
         lotId: lotId,
         creationDate: new Timestamp(System.currentTimeMillis()),
         expirationDate: expDate,
@@ -1389,9 +1389,11 @@ def createLot() {
         steelGrade: parameters.steelGrade,
         millCertNumber: parameters.millCertNumber,
         manufacturer: parameters.manufacturer,
-        yieldStrength: parameters.yieldStrength ? new BigDecimal(parameters.yieldStrength.toString()) : null
-    ])
-    lot.create()
+        yieldStrength: parameters.yieldStrength ? new BigDecimal(parameters.yieldStrength.toString()) : null,
+        userLogin: parameters.userLogin
+    ].findAll { it.value != null }
+    Map svcResult = dispatcher.runSync("createLot", serviceCtx)
+    if (ServiceUtil.isError(svcResult)) return svcResult
 
     Map result = ServiceUtil.returnSuccess()
     result.id = lotId.hashCode() & 0x7FFFFFFF
@@ -1425,30 +1427,35 @@ def updateLot() {
         return ServiceUtil.returnError("Lot not found: " + lotId)
     }
 
+    Map serviceCtx = [
+        lotId: lotId,
+        userLogin: parameters.userLogin
+    ]
     if (parameters.containsKey("expirationDate")) {
         if (!parameters.expirationDate) {
-            lot.expirationDate = null
+            serviceCtx.expirationDate = null
         } else {
             try {
                 String expStr = parameters.expirationDate.replace("T", " ")
                 if (expStr.length() == 10) {
                     expStr += " 00:00:00"
                 }
-                lot.expirationDate = Timestamp.valueOf(expStr)
+                serviceCtx.expirationDate = Timestamp.valueOf(expStr)
             } catch (Exception e) {
                 // ignore
             }
         }
     }
 
-    copyIfPresent(parameters, lot, "heatNumber")
-    copyIfPresent(parameters, lot, "steelGrade")
-    copyIfPresent(parameters, lot, "millCertNumber")
-    copyIfPresent(parameters, lot, "manufacturer")
+    copyIfPresent(parameters, serviceCtx, "heatNumber")
+    copyIfPresent(parameters, serviceCtx, "steelGrade")
+    copyIfPresent(parameters, serviceCtx, "millCertNumber")
+    copyIfPresent(parameters, serviceCtx, "manufacturer")
     if (parameters.containsKey("yieldStrength")) {
-        lot.yieldStrength = parameters.yieldStrength ? new BigDecimal(parameters.yieldStrength.toString()) : null
+        serviceCtx.yieldStrength = parameters.yieldStrength ? new BigDecimal(parameters.yieldStrength.toString()) : null
     }
-    lot.store()
+    Map svcResult = dispatcher.runSync("updateLot", serviceCtx)
+    if (ServiceUtil.isError(svcResult)) return svcResult
     parameters.lotId = lotId
     return getLotByLotId()
 }
