@@ -532,11 +532,69 @@ def updateShipmentPackageTrackingCode() {
     return result
 }
 
+private void ensureShipmentItemsIssued(String shipmentId, Map userLogin) {
+    if (!shipmentId) return
+    
+    // Check if any ItemIssuance records already exist
+    long issuanceCount = EntityQuery.use(delegator).from("ItemIssuance").where("shipmentId", shipmentId).queryCount()
+    if (issuanceCount > 0) {
+        return // Already issued
+    }
+    
+    // Get OrderShipment links
+    List orderShipments = EntityQuery.use(delegator).from("OrderShipment")
+        .where("shipmentId", shipmentId)
+        .queryList() ?: []
+        
+    for (def os : orderShipments) {
+        if (os.orderItemSeqId == "_NA_") continue
+        
+        // Find if there is an OrderItemShipGrpInvRes for this order item
+        List itemResList = EntityQuery.use(delegator).from("OrderItemShipGrpInvRes")
+            .where("orderId", os.orderId, "orderItemSeqId", os.orderItemSeqId, "shipGroupSeqId", os.shipGroupSeqId)
+            .queryList() ?: []
+            
+        if (itemResList) {
+            for (def res : itemResList) {
+                // Issue only the available portion of the reservation. Backordered
+                // quantity (quantityNotAvailable) has no physical stock behind it —
+                // issuing it drives QOH negative and corrupts inventory.
+                BigDecimal issuable = ((res.quantity ?: BigDecimal.ZERO) - (res.quantityNotAvailable ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
+                if (issuable <= BigDecimal.ZERO) {
+                    continue
+                }
+                dispatcher.runSync("issueOrderItemShipGrpInvResToShipment", [
+                    shipmentId: shipmentId,
+                    orderId: res.orderId,
+                    orderItemSeqId: res.orderItemSeqId,
+                    shipGroupSeqId: res.shipGroupSeqId,
+                    inventoryItemId: res.inventoryItemId,
+                    quantity: issuable,
+                    userLogin: userLogin
+                ])
+            }
+        } else {
+            dispatcher.runSync("issueOrderItemToShipment", [
+                shipmentId: shipmentId,
+                orderId: os.orderId,
+                orderItemSeqId: os.orderItemSeqId,
+                shipGroupSeqId: os.shipGroupSeqId,
+                quantity: os.quantity,
+                userLogin: userLogin
+            ])
+        }
+    }
+}
+
 def updateShipmentStatus() {
     String shipmentId = parameters.shipmentId
     String statusId = parameters.statusId
     if (!shipmentId || !statusId) {
         return ServiceUtil.returnError("Missing shipmentId or statusId")
+    }
+
+    if ("SHIPMENT_PACKED".equals(statusId) || "SHIPMENT_SHIPPED".equals(statusId)) {
+        ensureShipmentItemsIssued(shipmentId, parameters.userLogin)
     }
 
     Map serviceResult = dispatcher.runSync("updateShipment", [
@@ -555,6 +613,26 @@ def shipShipment() {
     String shipmentId = parameters.shipmentId
     if (!shipmentId) {
         return ServiceUtil.returnError("Missing shipmentId")
+    }
+    def shipment = EntityQuery.use(delegator).from("Shipment").where("shipmentId", shipmentId).queryOne()
+    if (!shipment) {
+        return ServiceUtil.returnError("Shipment not found: " + shipmentId)
+    }
+    if ("SHIPMENT_SHIPPED".equals(shipment.statusId)) {
+        return ServiceUtil.returnSuccess()
+    }
+    ensureShipmentItemsIssued(shipmentId, parameters.userLogin)
+    // OFBiz only allows SHIPPED from PACKED, so walk the status chain. Setting
+    // PACKED also fires the stock ECAs (sales invoice creation among them).
+    if (shipment.statusId in ["SHIPMENT_INPUT", "SHIPMENT_SCHEDULED", "SHIPMENT_PICKED"]) {
+        Map packResult = dispatcher.runSync("updateShipment", [
+            shipmentId: shipmentId,
+            statusId: "SHIPMENT_PACKED",
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(packResult)) {
+            return packResult
+        }
     }
     Map serviceResult = dispatcher.runSync("updateShipment", [
         shipmentId: shipmentId,

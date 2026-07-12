@@ -111,8 +111,10 @@ class ReturnServicesTests extends OFBizTestCase {
         assert getResult.items instanceof List
         assert getResult.items.size() > 0
         assert getResult.statusHistory instanceof List
+        assert getResult.statusHistory.any { it.statusId == getResult.summary.statusId && !it.returnItemSeqId }
 
         // Cleanup
+        delegator.removeByAnd('ReturnStatus', [returnId: returnId])
         delegator.removeByAnd('ReturnItem',   [returnId: returnId])
         delegator.removeByAnd('ReturnHeader', [returnId: returnId])
     }
@@ -150,11 +152,14 @@ class ReturnServicesTests extends OFBizTestCase {
         Map acceptResult = dispatcher.runSync('acceptCustomReturn', [returnId: returnId, userLogin: userLogin])
         assert ServiceUtil.isSuccess(acceptResult)
         assert acceptResult.summary?.statusId == 'RETURN_ACCEPTED'
+        assert acceptResult.statusHistory.any { it.statusId == 'RETURN_ACCEPTED' && !it.returnItemSeqId }
+        assert acceptResult.statusHistory.any { it.statusId == 'RETURN_ACCEPTED' && it.returnItemSeqId }
 
         Map acceptAgain = dispatcher.runSync('acceptCustomReturn', [returnId: returnId, userLogin: userLogin])
         assert ServiceUtil.isError(acceptAgain)
 
         // Cleanup
+        delegator.removeByAnd('ReturnStatus', [returnId: returnId])
         delegator.removeByAnd('ReturnItem',   [returnId: returnId])
         delegator.removeByAnd('ReturnHeader', [returnId: returnId])
     }
@@ -191,11 +196,14 @@ class ReturnServicesTests extends OFBizTestCase {
         Map rejectResult = dispatcher.runSync('rejectCustomReturn', [returnId: returnId, userLogin: userLogin])
         assert ServiceUtil.isSuccess(rejectResult)
         assert rejectResult.summary?.statusId == 'RETURN_REJECTED'
+        assert rejectResult.statusHistory.any { it.statusId == 'RETURN_REJECTED' && !it.returnItemSeqId }
+        assert rejectResult.statusHistory.any { it.statusId == 'RETURN_REJECTED' && it.returnItemSeqId }
 
         def header = EntityQuery.use(delegator).from('ReturnHeader').where('returnId', returnId).queryOne()
         assert header.statusId == 'RETURN_REJECTED'
 
         // Cleanup
+        delegator.removeByAnd('ReturnStatus', [returnId: returnId])
         delegator.removeByAnd('ReturnItem', [returnId: returnId])
         delegator.removeValue(header)
     }

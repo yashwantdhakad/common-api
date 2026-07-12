@@ -34,6 +34,7 @@ def getAssets() {
     String queryString = normalizeText(parameters.queryString)
     String facilityId = normalizeText(parameters.facilityId)
     String statusId = normalizeText(parameters.statusId)
+    String productId = normalizeText(parameters.productId)
 
     // Cache all status descriptions once (small, stable table)
     Map<String, String> statusDescMap = [:]
@@ -45,6 +46,7 @@ def getAssets() {
     List<EntityCondition> conds = []
     if (facilityId) conds.add(EntityCondition.makeCondition("facilityId", facilityId))
     if (statusId)   conds.add(EntityCondition.makeCondition("statusId", statusId))
+    if (productId)  conds.add(EntityCondition.makeCondition("productId", productId))
 
     if (queryString) {
         String upperQ = "%" + queryString.toUpperCase() + "%"

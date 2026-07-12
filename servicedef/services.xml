@@ -1091,7 +1091,7 @@ under the License.
         <attribute name="attrValue" type="String" mode="IN" optional="true"/>
     </service>
 
-    <service name="receivePurchaseOrder" engine="groovy"
+    <service name="receivePurchaseOrder" engine="groovy" transaction-timeout="600"
              location="component://common-api/groovyScripts/OrderServices.groovy"
              invoke="receivePurchaseOrder" auth="true">
         <description>Receives an approved purchase order into a facility.</description>
@@ -1111,6 +1111,16 @@ under the License.
              location="component://common-api/groovyScripts/OrderServices.groovy"
              invoke="getOrderReservationStatus" auth="true">
         <description>Returns sales order inventory reservation readiness.</description>
+        <attribute name="orderId" type="String" mode="IN" optional="false"/>
+        <attribute name="reservationStatus" type="Map" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="rebalanceOrderReservations" engine="groovy"
+             location="component://common-api/groovyScripts/OrderServices.groovy"
+             invoke="rebalanceOrderReservations" auth="true">
+        <description>Cancels all inventory reservations of a sales order (restoring ATP) and re-reserves
+            against currently available stock only. Use to repair orders with stale or backordered
+            reservations before picking.</description>
         <attribute name="orderId" type="String" mode="IN" optional="false"/>
         <attribute name="reservationStatus" type="Map" mode="OUT" optional="true"/>
     </service>
@@ -2889,6 +2899,7 @@ under the License.
         <attribute name="queryString"  type="String"  mode="IN" optional="true"/>
         <attribute name="facilityId"   type="String"  mode="IN" optional="true"/>
         <attribute name="statusId"     type="String"  mode="IN" optional="true"/>
+        <attribute name="productId"    type="String"  mode="IN" optional="true"/>
         <attribute name="resultList"   type="List"    mode="OUT" optional="true"/>
         <attribute name="documentList" type="List"    mode="OUT" optional="true"/>
         <attribute name="totalCount"   type="Integer" mode="OUT" optional="true"/>
@@ -3061,7 +3072,7 @@ under the License.
         <attribute name="resultList"      type="List"   mode="OUT" optional="true"/>
     </service>
 
-    <service name="receiveAsset" engine="groovy"
+    <service name="receiveAsset" engine="groovy" transaction-timeout="600"
              location="component://common-api/groovyScripts/InventoryServices.groovy"
              invoke="receiveAsset" auth="true">
         <description>Receives an inventory item.</description>

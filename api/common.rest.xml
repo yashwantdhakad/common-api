@@ -529,6 +529,9 @@ under the License.
         <operation verb="get" path="/{orderId}/reservation-status" description="Get sales order reservation readiness">
             <service name="getOrderReservationStatus"/>
         </operation>
+        <operation verb="post" path="/{orderId}/re-reserve" description="Cancel and re-reserve order inventory against available stock only">
+            <service name="rebalanceOrderReservations"/>
+        </operation>
         <operation verb="post" path="/{orderId}/picklist" description="Create a picklist for a reserved sales order">
             <service name="createOrderPicklist"/>
         </operation>

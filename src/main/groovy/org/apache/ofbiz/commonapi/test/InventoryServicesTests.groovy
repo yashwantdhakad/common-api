@@ -136,6 +136,21 @@ class InventoryServicesTests extends OFBizTestCase {
         }
     }
 
+    void testGetAssetsByProductId() {
+        Map result = dispatcher.runSync('getAssets', [
+            productId: 'TST_PROD_001',
+            page     : '0',
+            size     : '10',
+            userLogin: userLogin
+        ])
+        assert ServiceUtil.isSuccess(result)
+        assert result.documentList instanceof List
+        assert result.documentList.size() > 0
+        result.documentList.each { item ->
+            assert item.productId == 'TST_PROD_001'
+        }
+    }
+
     void testGetAssetsIncludesFacilityAndStatusDescription() {
         Map result = dispatcher.runSync('getAssets', [
             facilityId: 'TST_FAC_001',

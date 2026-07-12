@@ -241,6 +241,11 @@ def createCustomReturn() {
         needsInventoryReceive: "Y"
     ])
     returnHeader.create()
+    Map headerStatusResult = createReturnStatusHistory(returnId, null)
+    if (ServiceUtil.isError(headerStatusResult)) {
+        returnHeader.remove()
+        return headerStatusResult
+    }
 
     int seqNum = 1
     for (def item : items) {
@@ -260,6 +265,23 @@ def createCustomReturn() {
         BigDecimal returnPrice = item.returnPrice != null
             ? new BigDecimal(item.returnPrice.toString()) : BigDecimal.ZERO
 
+        // Resolve the concrete return item type from the product type via the
+        // stock ReturnItemTypeMap (e.g. FINISHED_GOOD -> RET_FPROD_ITEM). The
+        // abstract parent RET_PROD_ITEM has no InvoiceItemTypeMap entry, which
+        // breaks createInvoiceFromReturn when the return is received.
+        String returnItemTypeId = normalizeText(item.returnItemTypeId)
+        if (!returnItemTypeId && productId) {
+            def product = EntityQuery.use(delegator).from("Product")
+                .where("productId", productId).cache(true).queryOne()
+            def typeMap = product?.productTypeId ? EntityQuery.use(delegator).from("ReturnItemTypeMap")
+                .where("returnHeaderTypeId", returnHeaderTypeId, "returnItemMapKey", product.productTypeId)
+                .cache(true).queryOne() : null
+            returnItemTypeId = typeMap?.returnItemTypeId
+        }
+        if (!returnItemTypeId) {
+            returnItemTypeId = "RET_FPROD_ITEM"
+        }
+
         String itemSeqId = String.format("%05d", seqNum++)
         GenericValue returnItem = delegator.makeValue("ReturnItem", [
             returnId        : returnId,
@@ -272,11 +294,26 @@ def createCustomReturn() {
             returnPrice     : returnPrice,
             returnReasonId  : normalizeText(item.returnReasonId),
             returnTypeId    : normalizeText(item.returnTypeId),
-            returnItemTypeId: normalizeText(item.returnItemTypeId) ?: "RET_PROD_ITEM",
+            returnItemTypeId: returnItemTypeId,
             statusId        : headerStatusId,
             description     : normalizeText(item.description)
         ])
         returnItem.create()
+        Map itemStatusResult = createReturnStatusHistory(returnId, itemSeqId)
+        if (ServiceUtil.isError(itemStatusResult)) {
+            delegator.removeByAnd("ReturnStatus", [returnId: returnId])
+            delegator.removeByAnd("ReturnItem", [returnId: returnId])
+            returnHeader.remove()
+            return itemStatusResult
+        }
+    }
+
+    // If every item was skipped (zero/missing returnQuantity), don't leave an
+    // empty return header behind — it would sit unreceivable forever.
+    if (seqNum == 1) {
+        delegator.removeByAnd("ReturnStatus", [returnId: returnId])
+        returnHeader.remove()
+        return ServiceUtil.returnError("No valid return items: each item needs a positive returnQuantity")
     }
 
     // Return the full detail so the component can redirect to the detail page
@@ -381,7 +418,7 @@ def getCustomReturn() {
     Map result = ServiceUtil.returnSuccess()
     result.summary     = summary
     result.items       = enrichedItems
-    result.statusHistory = []
+    result.statusHistory = getReturnStatusHistory(returnId)
     return result
 }
 
@@ -404,13 +441,21 @@ def acceptCustomReturn() {
     boolean isSales       = "RETURN_REQUESTED" == returnHeader.statusId
     String newStatus      = isSales ? "RETURN_ACCEPTED" : "SUP_RETURN_ACCEPTED"
 
-    returnHeader.statusId = newStatus
-    returnHeader.store()
+    Map updateHeaderResult = updateReturnHeaderStatus(returnId, newStatus)
+    if (ServiceUtil.isError(updateHeaderResult)) {
+        return updateHeaderResult
+    }
 
-    List returnItems = EntityQuery.use(delegator).from("ReturnItem").where("returnId", returnId).queryList() ?: []
-    for (def item : returnItems) {
-        item.statusId = newStatus
-        item.store()
+    boolean salesAcceptedViaStockEca = isSales && "RETURN_ACCEPTED" == newStatus
+    if (!salesAcceptedViaStockEca) {
+        Map itemStatusResult = updateReturnItemsStatus(returnId, newStatus)
+        if (ServiceUtil.isError(itemStatusResult)) {
+            return itemStatusResult
+        }
+        Map headerStatusResult = createReturnStatusHistory(returnId, null)
+        if (ServiceUtil.isError(headerStatusResult)) {
+            return headerStatusResult
+        }
     }
 
     // Return full detail so the UI can refresh in one round-trip
@@ -437,13 +482,19 @@ def rejectCustomReturn() {
     boolean isSales  = "RETURN_REQUESTED" == returnHeader.statusId
     String newStatus = isSales ? "RETURN_REJECTED" : "SUP_RETURN_REJECTED"
 
-    returnHeader.statusId = newStatus
-    returnHeader.store()
+    Map updateHeaderResult = updateReturnHeaderStatus(returnId, newStatus)
+    if (ServiceUtil.isError(updateHeaderResult)) {
+        return updateHeaderResult
+    }
 
-    List returnItems = EntityQuery.use(delegator).from("ReturnItem").where("returnId", returnId).queryList() ?: []
-    for (def item : returnItems) {
-        item.statusId = newStatus
-        item.store()
+    Map itemStatusResult = updateReturnItemsStatus(returnId, newStatus)
+    if (ServiceUtil.isError(itemStatusResult)) {
+        return itemStatusResult
+    }
+
+    Map headerStatusResult = createReturnStatusHistory(returnId, null)
+    if (ServiceUtil.isError(headerStatusResult)) {
+        return headerStatusResult
     }
 
     parameters.put("returnId", returnId)
@@ -472,6 +523,25 @@ def receiveCustomReturn() {
     List receiveItems = parameters.items instanceof List ? (List) parameters.items : []
     if (receiveItems.isEmpty()) return ServiceUtil.returnError("At least one item to receive is required")
 
+    // The stock return-receive pattern needs a return shipment: receipts link to
+    // it, and the updateReturnStatusFromReceipt ECA then maintains ReturnItem
+    // receivedQuantity/status, flips the header to RETURN_RECEIVED, and fires
+    // the SECAs that create the return (credit) invoice. Reuse an existing
+    // return shipment on partial receives instead of creating one per call.
+    def returnShipment = EntityQuery.use(delegator).from("Shipment")
+        .where("primaryReturnId", returnId).queryFirst()
+    String returnShipmentId = returnShipment?.shipmentId
+    if (!returnShipmentId) {
+        Map shipmentResult = dispatcher.runSync("createShipmentForReturn", [
+            returnId: returnId,
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(shipmentResult)) {
+            return shipmentResult
+        }
+        returnShipmentId = shipmentResult.shipmentId
+    }
+
     List receivedResults = []
 
     for (def receiveItem : receiveItems) {
@@ -497,7 +567,11 @@ def receiveCustomReturn() {
                 ") exceeds remaining quantity (" + remaining + ") for item " + returnItemSeqId)
         }
 
-        // Create inventory item using OFBiz core service
+        // Returned goods come back as NEW inventory (the original item was
+        // consumed at shipment). The receipt carries returnId/returnItemSeqId/
+        // shipmentId so the stock ECA chain does all status bookkeeping —
+        // do NOT update ReturnItem/ReturnHeader here or the ECA's own status
+        // transitions would collide with ours at commit time.
         Map receiveCtx = [
             productId          : returnItem.productId,
             facilityId         : facilityId,
@@ -507,20 +581,15 @@ def receiveCustomReturn() {
             lotId              : normalizeText(receiveItem.lotId),
             expirationDate     : parseTimestamp(receiveItem.expirationDate),
             inventoryItemTypeId: "NON_SERIAL_INV_ITEM",
+            returnId           : returnId,
+            returnItemSeqId    : returnItemSeqId,
+            shipmentId         : returnShipmentId,
             userLogin          : parameters.userLogin
         ]
         Map receiveResult = dispatcher.runSync("receiveInventoryProduct", receiveCtx)
         if (ServiceUtil.isError(receiveResult)) {
             return receiveResult
         }
-
-        // Update received quantity on return item
-        BigDecimal newReceived = alreadyReceived.add(receiveQty)
-        returnItem.receivedQuantity = newReceived
-        if (newReceived.compareTo(returnQty) >= 0) {
-            returnItem.statusId = "RETURN_RECEIVED"
-        }
-        returnItem.store()
 
         receivedResults << [
             returnItemSeqId: returnItemSeqId,
@@ -530,15 +599,14 @@ def receiveCustomReturn() {
         ]
     }
 
-    // Check if all items are now fully received
+    // Predict completeness for the response; the authoritative status change is
+    // done by the updateReturnStatusFromReceipt ECA when this transaction commits.
+    Map receivedNow = [:].withDefault { BigDecimal.ZERO }
+    receivedResults.each { receivedNow[it.returnItemSeqId] = receivedNow[it.returnItemSeqId] + it.quantity }
     List allItems = EntityQuery.use(delegator).from("ReturnItem").where("returnId", returnId).queryList() ?: []
     boolean allReceived = allItems.every { ri ->
-        (ri.receivedQuantity ?: BigDecimal.ZERO).compareTo(ri.returnQuantity ?: BigDecimal.ZERO) >= 0
-    }
-    if (allReceived) {
-        returnHeader.statusId             = "RETURN_RECEIVED"
-        returnHeader.needsInventoryReceive = "N"
-        returnHeader.store()
+        ((ri.receivedQuantity ?: BigDecimal.ZERO) + receivedNow[ri.returnItemSeqId])
+            .compareTo(ri.returnQuantity ?: BigDecimal.ZERO) >= 0
     }
 
     Map result = ServiceUtil.returnSuccess()
@@ -696,6 +764,51 @@ private String getStatusDescription(String statusId) {
     if (!statusId) return null
     def si = EntityQuery.use(delegator).from("StatusItem").where("statusId", statusId).cache(true).queryOne()
     return si?.description?.toString() ?: statusId
+}
+
+private Map updateReturnHeaderStatus(String returnId, String statusId) {
+    return dispatcher.runSync("updateReturnHeader", [
+        returnId : returnId,
+        statusId : statusId,
+        userLogin: parameters.userLogin
+    ])
+}
+
+private Map updateReturnItemsStatus(String returnId, String statusId) {
+    return dispatcher.runSync("updateReturnItemsStatus", [
+        returnId : returnId,
+        statusId : statusId,
+        userLogin: parameters.userLogin
+    ])
+}
+
+private Map createReturnStatusHistory(String returnId, String returnItemSeqId) {
+    Map ctx = [
+        returnId : returnId,
+        userLogin: parameters.userLogin
+    ]
+    if (returnItemSeqId) {
+        ctx.returnItemSeqId = returnItemSeqId
+    }
+    return dispatcher.runSync("createReturnStatus", ctx)
+}
+
+private List getReturnStatusHistory(String returnId) {
+    List rows = EntityQuery.use(delegator).from("ReturnStatus")
+        .where("returnId", returnId)
+        .orderBy("statusDatetime", "returnStatusId")
+        .queryList() ?: []
+    return rows.collect { row ->
+        [
+            returnStatusId     : row.returnStatusId,
+            returnId           : row.returnId,
+            returnItemSeqId    : row.returnItemSeqId,
+            statusId           : row.statusId,
+            statusDescription  : getStatusDescription(row.statusId),
+            statusDatetime     : row.statusDatetime,
+            changeByUserLoginId: row.changeByUserLoginId
+        ]
+    }
 }
 
 private String getPartyName(String partyId) {

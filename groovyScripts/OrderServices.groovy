@@ -259,7 +259,8 @@ def getOrder() {
         }
         if (isSalesOrder) {
             (EntityQuery.use(delegator).from("OrderItemShipGrpInvRes").where("orderId", orderId).queryList() ?: []).each { r ->
-                reservedByItem[r.orderItemSeqId] = reservedByItem[r.orderItemSeqId] + (r.quantity ?: BigDecimal.ZERO)
+                BigDecimal usable = ((r.quantity ?: BigDecimal.ZERO) - (r.quantityNotAvailable ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
+                reservedByItem[r.orderItemSeqId] = reservedByItem[r.orderItemSeqId] + usable
             }
             (EntityQuery.use(delegator).from("ItemIssuance").where("orderId", orderId).queryList() ?: []).each { i ->
                 issuedByItem[i.orderItemSeqId] = issuedByItem[i.orderItemSeqId] + (i.quantity ?: BigDecimal.ZERO)
@@ -546,9 +547,23 @@ def createOrder() {
 
     String customerPartyId = normalizeText(parameters.customerPartyId)
     String vendorPartyId = normalizeText(parameters.vendorPartyId)
+
+    if (orderTypeId.startsWith("SALES") && !vendorPartyId) {
+        if (parameters.productStoreId) {
+            def productStore = EntityQuery.use(delegator).from("ProductStore").where("productStoreId", parameters.productStoreId).queryOne()
+            vendorPartyId = productStore?.payToPartyId ?: "Company"
+        } else {
+            vendorPartyId = "Company"
+        }
+    }
+    if (orderTypeId.startsWith("PURCHASE") && !customerPartyId) {
+        customerPartyId = "Company"
+    }
+
     ensureOrderRole(orderId, customerPartyId, "PLACING_CUSTOMER")
     ensureOrderRole(orderId, customerPartyId, "BILL_TO_CUSTOMER")
     ensureOrderRole(orderId, vendorPartyId, "BILL_FROM_VENDOR")
+    ensurePartyAcctgPreference(orderTypeId.startsWith("PURCHASE") ? customerPartyId : vendorPartyId)
 
     Map shippingAddress = parameters.shippingAddress instanceof Map ? (Map) parameters.shippingAddress : [:]
     String shippingContactMechId = normalizeText(shippingAddress.contactMechId)
@@ -894,6 +909,20 @@ def updateOrderStatus() {
         }
     }
 
+    boolean isSalesOrder = orderHeader && "SALES_ORDER".equals(orderHeader.orderTypeId)
+
+    // Holding or cancelling a sales order releases its stock back to ATP — but
+    // never while a pick is in flight, otherwise pickers work from stale lists.
+    if (isSalesOrder && statusId in ["ORDER_HOLD", "ORDER_CANCELLED"]) {
+        long pendingPicks = EntityQuery.use(delegator).from("PicklistItem")
+            .where("orderId", orderId, "itemStatusId", "PICKITEM_PENDING").queryCount()
+        if (pendingPicks > 0) {
+            return ServiceUtil.returnError("Order " + orderId + " has a picklist in progress — "
+                + "complete or cancel the picklist before "
+                + ("ORDER_HOLD".equals(statusId) ? "holding" : "cancelling") + " the order")
+        }
+    }
+
     // Recalculate order total to ensure it's not null or outdated
     dispatcher.runSync("resetGrandTotal", [orderId: orderId, userLogin: parameters.userLogin])
     Map serviceResult = dispatcher.runSync("changeOrderStatus", [
@@ -906,11 +935,23 @@ def updateOrderStatus() {
         return serviceResult
     }
 
-    // Automatically reserve inventory when a Sales Order is approved
-    if ("ORDER_APPROVED".equals(statusId) && orderHeader && "SALES_ORDER".equals(orderHeader.orderTypeId)) {
-        Map reserveResult = reserveSalesOrderInventory(orderId)
-        if (ServiceUtil.isError(reserveResult)) {
-            return reserveResult
+    if (isSalesOrder) {
+        if ("ORDER_APPROVED".equals(statusId)) {
+            // Reserve on approval — also covers re-approval after a hold, since
+            // reserveSalesOrderInventory only reserves the still-missing quantity.
+            Map reserveResult = reserveSalesOrderInventory(orderId)
+            if (ServiceUtil.isError(reserveResult)) {
+                return reserveResult
+            }
+        } else if (statusId in ["ORDER_HOLD", "ORDER_CANCELLED", "ORDER_COMPLETED"]) {
+            // Release remaining reservations: held/cancelled orders must not sit
+            // on stock, and completed orders may leave stale leftover rows when
+            // lines were short-shipped. cancelOrderItemShipGrpInvRes restores ATP
+            // through InventoryItemDetail, so totals stay auditable.
+            Map releaseError = releaseOrderReservations(orderId)
+            if (releaseError != null) {
+                return releaseError
+            }
         }
     }
 
@@ -921,6 +962,67 @@ def getOrderReservationStatus() {
     Map result = ServiceUtil.returnSuccess()
     result.reservationStatus = buildOrderReservationStatus(parameters.orderId)
     return result
+}
+
+def rebalanceOrderReservations() {
+    String orderId = normalizeText(parameters.orderId)
+    def orderHeader = orderId ? EntityQuery.use(delegator).from("OrderHeader").where("orderId", orderId).queryOne() : null
+    if (!orderHeader || !"SALES_ORDER".equals(orderHeader.orderTypeId)) {
+        return ServiceUtil.returnError("Sales order not found: " + (orderId ?: ""))
+    }
+    if (orderHeader.statusId in ["ORDER_COMPLETED", "ORDER_CANCELLED", "ORDER_REJECTED"]) {
+        return ServiceUtil.returnError("Cannot re-reserve a " + orderHeader.statusId + " order")
+    }
+    // Don't pull reservations out from under an in-progress pick.
+    long pendingPicks = EntityQuery.use(delegator).from("PicklistItem")
+        .where("orderId", orderId, "itemStatusId", "PICKITEM_PENDING").queryCount()
+    if (pendingPicks > 0) {
+        return ServiceUtil.returnError("Order has a picklist in progress — complete or cancel it before re-reserving")
+    }
+
+    // Cancel every existing reservation through the stock service so ATP is
+    // restored via InventoryItemDetail (this also clears legacy backorder rows
+    // with quantityNotAvailable > 0), then re-reserve with the ATP-clamped logic.
+    Map releaseError = releaseOrderReservations(orderId)
+    if (releaseError != null) {
+        return releaseError
+    }
+
+    // Only approved orders hold allocations; for anything else (created, on
+    // hold) releasing is the whole job — stock must not be re-reserved.
+    if (!"ORDER_APPROVED".equals(orderHeader.statusId)) {
+        Map result = ServiceUtil.returnSuccess()
+        result.reservationStatus = buildOrderReservationStatus(orderId)
+        return result
+    }
+
+    Map reserveResult = reserveSalesOrderInventory(orderId)
+    if (ServiceUtil.isError(reserveResult)) {
+        return reserveResult
+    }
+    Map result = ServiceUtil.returnSuccess()
+    result.reservationStatus = reserveResult.reservationStatus
+    return result
+}
+
+/** Cancels all remaining reservations of an order via the stock service (restores ATP).
+ *  Returns null on success, or the error map of the failing cancel. */
+private Map releaseOrderReservations(String orderId) {
+    List reservations = EntityQuery.use(delegator).from("OrderItemShipGrpInvRes")
+        .where("orderId", orderId).queryList() ?: []
+    for (def res : reservations) {
+        Map cancelResult = dispatcher.runSync("cancelOrderItemShipGrpInvRes", [
+            orderId: res.orderId,
+            orderItemSeqId: res.orderItemSeqId,
+            shipGroupSeqId: res.shipGroupSeqId,
+            inventoryItemId: res.inventoryItemId,
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(cancelResult)) {
+            return cancelResult
+        }
+    }
+    return null
 }
 
 def createOrderPicklist() {
@@ -938,19 +1040,11 @@ def createOrderPicklist() {
     if (!shipGroup?.facilityId) {
         return ServiceUtil.returnError("Order ship group has no origin facility")
     }
-    Map picklistResult = dispatcher.runSync("createPicklistFromOrders", [
-        facilityId: shipGroup.facilityId,
-        shipmentMethodTypeId: shipGroup.shipmentMethodTypeId,
-        maxNumberOfOrders: 1L,
-        orderIdList: [orderId],
-        userLogin: parameters.userLogin
-    ])
-    if (ServiceUtil.isError(picklistResult)) {
-        return picklistResult
-    }
-    Map result = ServiceUtil.returnSuccess()
-    result.picklistId = picklistResult.picklistId
-    return result
+    // Same builder as the bulk endpoint so both flows create identical picklists
+    // (the stock createPicklistFromOrders service applies its own reservation and
+    // backorder rules, which diverge from ours and made results untraceable).
+    parameters.orderIds = [orderId]
+    return createBulkOrderPicklist()
 }
 
 def createBulkOrderPicklist() {
@@ -1137,7 +1231,8 @@ def getOrderShortages() {
         .where(EntityCondition.makeCondition("orderId", EntityOperator.IN, orderIds))
         .queryList() ?: []).each { r ->
         String key = r.orderId + "|" + r.orderItemSeqId
-        reservedByItem[key] = reservedByItem[key] + (r.quantity ?: BigDecimal.ZERO)
+        BigDecimal usable = ((r.quantity ?: BigDecimal.ZERO) - (r.quantityNotAvailable ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
+        reservedByItem[key] = reservedByItem[key] + usable
     }
     Map issuedByItem = [:].withDefault { BigDecimal.ZERO }
     (EntityQuery.use(delegator).from("ItemIssuance")
@@ -1257,6 +1352,7 @@ def receivePurchaseOrder() {
         .collectEntries { [(it.orderItemSeqId.toString()): it.unitAmount] }
     List purchaseOrderItems = EntityQuery.use(delegator).from("OrderItem")
         .where("orderId", orderId).orderBy("orderItemSeqId").queryList() ?: []
+    Map purchaseOrderItemsBySeq = purchaseOrderItems.collectEntries { [(it.orderItemSeqId): it] }
     for (def purchaseOrderItem : purchaseOrderItems) {
         Object suppliedPrice = suppliedPricesByItem[purchaseOrderItem.orderItemSeqId]
         BigDecimal verifiedPrice = suppliedPrice != null ?
@@ -1336,13 +1432,33 @@ def receivePurchaseOrder() {
         def facility = EntityQuery.use(delegator).from("Facility").where("facilityId", facilityId).queryOne()
         String defaultInventoryItemTypeId = normalizeText(parameters.inventoryItemTypeId) ?:
             normalizeText(facility?.defaultInventoryItemTypeId) ?: "NON_SERIAL_INV_ITEM"
+        boolean facilityRequiresInspection = facility && "Y".equalsIgnoreCase(facility.requireInspection)
+        Set productIds = purchaseOrderItems.findAll { it.productId }.collect { it.productId } as Set
+        Map productsById = productIds ? (EntityQuery.use(delegator).from("Product")
+            .where(EntityCondition.makeCondition("productId", EntityOperator.IN, productIds.toList()))
+            .cache(true)
+            .queryList() ?: []).collectEntries { [(it.productId): it] } : [:]
+        Map shipmentItemsByProduct = (EntityQuery.use(delegator).from("ShipmentItem")
+            .where("shipmentId", shipmentId)
+            .orderBy("shipmentItemSeqId")
+            .queryList() ?: []).groupBy { it.productId }
+        Map receivedQuantityByItemSeq = ((EntityQuery.use(delegator).from("ShipmentReceipt")
+            .where("orderId", orderId)
+            .queryList() ?: []).groupBy { it.orderItemSeqId })
+            .collectEntries { seqId, receipts ->
+                [(seqId): receipts.inject(BigDecimal.ZERO) { BigDecimal total, receipt ->
+                    total + (receipt.quantityAccepted ?: BigDecimal.ZERO) + (receipt.quantityRejected ?: BigDecimal.ZERO)
+                }]
+            }
+        Set priorReceiptInventoryItemIds = (EntityQuery.use(delegator).from("ShipmentReceipt")
+            .where("orderId", orderId, "shipmentId", shipmentId)
+            .queryList() ?: []).collect { it.inventoryItemId }.findAll { it } as Set
         List receivedItems = []
+        List pendingReceivedItems = []
         for (Object itemObj : items) {
             Map item = itemObj instanceof Map ? (Map) itemObj : [:]
             String orderItemSeqId = normalizeText(item.orderItemSeqId)
-            def orderItem = orderItemSeqId ? EntityQuery.use(delegator).from("OrderItem")
-                .where("orderId", orderId, "orderItemSeqId", orderItemSeqId)
-                .queryOne() : null
+            def orderItem = orderItemSeqId ? purchaseOrderItemsBySeq[orderItemSeqId] : null
             if (!orderItem) {
                 return ServiceUtil.returnError("Order item not found: " + (orderItemSeqId ?: ""))
             }
@@ -1361,29 +1477,18 @@ def receivePurchaseOrder() {
             if (quantityAccepted <= BigDecimal.ZERO) {
                 continue
             }
-            BigDecimal alreadyReceived = getReceivedQuantityForOrderItem(orderId, orderItemSeqId)
+            BigDecimal alreadyReceived = receivedQuantityByItemSeq[orderItemSeqId] ?: BigDecimal.ZERO
             BigDecimal remainingQuantity = (orderItem.quantity ?: BigDecimal.ZERO).subtract(alreadyReceived)
             if (quantityAccepted > remainingQuantity) {
                 return ServiceUtil.returnError("Receive quantity exceeds remaining quantity for item " + orderItemSeqId)
             }
-            def shipmentItem = EntityQuery.use(delegator).from("ShipmentItem")
-                .where("shipmentId", shipmentId, "productId", orderItem.productId)
-                .orderBy("shipmentItemSeqId")
-                .queryFirst()
+            def shipmentItem = shipmentItemsByProduct[orderItem.productId]?.find()
             if (!shipmentItem) {
                 return ServiceUtil.returnError("Shipment item not found for order item " + orderItemSeqId)
             }
 
-            boolean requiresInspection = false
-            if (facilityId) {
-                def fac = EntityQuery.use(delegator).from("Facility")
-                    .where("facilityId", facilityId).cache(true).queryOne()
-                if (fac && "Y".equalsIgnoreCase(fac.requireInspection)) {
-                    requiresInspection = true
-                }
-            }
-            def itemProduct = orderItem.productId ? EntityQuery.use(delegator).from("Product")
-                .where("productId", orderItem.productId).cache(true).queryOne() : null
+            def itemProduct = productsById[orderItem.productId]
+            boolean requiresInspection = facilityRequiresInspection
             if (!requiresInspection && itemProduct && "Y".equalsIgnoreCase(itemProduct.requireInspection)) {
                 requiresInspection = true
             }
@@ -1398,12 +1503,6 @@ def receivePurchaseOrder() {
                 return ServiceUtil.returnError("Quantity must be a whole number for serialized product "
                     + orderItem.productId)
             }
-
-            // Snapshot receipts for this order item so newly created inventory items can be
-            // identified afterward (receiveInventoryProduct only returns the last one).
-            Set priorInventoryItemIds = (EntityQuery.use(delegator).from("ShipmentReceipt")
-                .where("orderId", orderId, "orderItemSeqId", orderItemSeqId).queryList() ?: [])
-                .collect { it.inventoryItemId } as Set
 
             BigDecimal unitCost = orderItem.unitPrice ?: BigDecimal.ZERO
             Map receiveCtx = [
@@ -1427,39 +1526,52 @@ def receivePurchaseOrder() {
             if (ServiceUtil.isError(receiveItemResult)) {
                 return receiveItemResult
             }
-
-            List newInventoryItemIds = (EntityQuery.use(delegator).from("ShipmentReceipt")
-                .where("orderId", orderId, "orderItemSeqId", orderItemSeqId).queryList() ?: [])
-                .collect { it.inventoryItemId }
-                .findAll { it && !priorInventoryItemIds.contains(it) }
-                .unique()
-            if (!newInventoryItemIds && receiveItemResult.inventoryItemId) {
-                newInventoryItemIds = [receiveItemResult.inventoryItemId]
-            }
-
-            // receiveInventoryProduct (OFBiz core) strips non-standard statusId values for
-            // NON_SERIAL_INV_ITEM. When inspection is required we must patch the items directly
-            // after creation: set INV_PENDING_INSP and zero out ATP so they are not orderable.
-            if (requiresInspection) {
-                for (String newInvItemId : newInventoryItemIds) {
-                    def invItem = EntityQuery.use(delegator).from("InventoryItem")
-                        .where("inventoryItemId", newInvItemId).queryOne()
-                    if (invItem) {
-                        invItem.statusId = "INV_PENDING_INSP"
-                        invItem.availableToPromiseTotal = BigDecimal.ZERO
-                        invItem.store()
-                    }
-                }
-            }
-
-            receivedItems << [
+            receivedQuantityByItemSeq[orderItemSeqId] = alreadyReceived + quantityAccepted
+            pendingReceivedItems << [
+                orderItemSeqId: orderItemSeqId,
                 productId: receiveCtx.productId,
                 quantity: quantityAccepted,
                 inventoryItemId: receiveItemResult.inventoryItemId,
-                inventoryItemIds: newInventoryItemIds,
                 inventoryItemTypeId: itemInventoryItemTypeId,
-                serialized: isSerialized ? "Y" : "N"
+                serialized: isSerialized ? "Y" : "N",
+                requiresInspection: requiresInspection
             ]
+        }
+        List newReceipts = (EntityQuery.use(delegator).from("ShipmentReceipt")
+            .where("orderId", orderId, "shipmentId", shipmentId)
+            .queryList() ?: []).findAll { it.inventoryItemId && !priorReceiptInventoryItemIds.contains(it.inventoryItemId) }
+        Map newInventoryItemIdsByOrderItemSeq = newReceipts.groupBy { it.orderItemSeqId }
+            .collectEntries { seqId, receipts ->
+                [(seqId): receipts.collect { it.inventoryItemId }.findAll { it }.unique()]
+            }
+        List inspectionInventoryItemIds = []
+        receivedItems = pendingReceivedItems.collect { item ->
+            List newInventoryItemIds = newInventoryItemIdsByOrderItemSeq[item.orderItemSeqId] ?: []
+            if (!newInventoryItemIds && item.inventoryItemId) {
+                newInventoryItemIds = [item.inventoryItemId]
+            }
+            if (item.requiresInspection) {
+                inspectionInventoryItemIds.addAll(newInventoryItemIds)
+            }
+            [
+                productId: item.productId,
+                quantity: item.quantity,
+                inventoryItemId: item.inventoryItemId,
+                inventoryItemIds: newInventoryItemIds,
+                inventoryItemTypeId: item.inventoryItemTypeId,
+                serialized: item.serialized
+            ]
+        }
+        inspectionInventoryItemIds = inspectionInventoryItemIds.findAll { it }.unique()
+        if (inspectionInventoryItemIds) {
+            List invItems = EntityQuery.use(delegator).from("InventoryItem")
+                .where(EntityCondition.makeCondition("inventoryItemId", EntityOperator.IN, inspectionInventoryItemIds))
+                .queryList() ?: []
+            invItems.each { invItem ->
+                invItem.statusId = "INV_PENDING_INSP"
+                invItem.availableToPromiseTotal = BigDecimal.ZERO
+            }
+            delegator.storeAll(invItems)
         }
         result.receivedItems = receivedItems
 
@@ -1873,6 +1985,14 @@ def cancelOrderItem() {
         return ServiceUtil.returnError("Missing orderId or orderItemSeqId")
     }
 
+    // A line being picked cannot be cancelled out from under the picker.
+    long pendingPicks = EntityQuery.use(delegator).from("PicklistItem")
+        .where("orderId", orderId, "orderItemSeqId", orderItemSeqId, "itemStatusId", "PICKITEM_PENDING")
+        .queryCount()
+    if (pendingPicks > 0) {
+        return ServiceUtil.returnError("Order item is on a picklist in progress — complete or cancel the picklist first")
+    }
+
     Map serviceResult = dispatcher.runSync("changeOrderItemStatus", [
         orderId: orderId,
         orderItemSeqId: orderItemSeqId,
@@ -1881,6 +2001,22 @@ def cancelOrderItem() {
     ])
     if (ServiceUtil.isError(serviceResult)) {
         return serviceResult
+    }
+
+    // Release the cancelled line's reservations so the stock returns to ATP.
+    List reservations = EntityQuery.use(delegator).from("OrderItemShipGrpInvRes")
+        .where("orderId", orderId, "orderItemSeqId", orderItemSeqId).queryList() ?: []
+    for (def res : reservations) {
+        Map cancelResult = dispatcher.runSync("cancelOrderItemShipGrpInvRes", [
+            orderId: res.orderId,
+            orderItemSeqId: res.orderItemSeqId,
+            shipGroupSeqId: res.shipGroupSeqId,
+            inventoryItemId: res.inventoryItemId,
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(cancelResult)) {
+            return cancelResult
+        }
     }
     return ServiceUtil.returnSuccess()
 }
@@ -2434,10 +2570,16 @@ def getPicklistableOrders() {
         if (!hasPickableItems) return null
 
         // Build reservation status from pre-loaded data — zero extra queries.
+        // Count only the available portion; backorder rows are not pickable.
         Map<String, BigDecimal> reservedByItem = [:].withDefault { BigDecimal.ZERO }
-        reservations.each { r -> reservedByItem[r.orderItemSeqId] = reservedByItem[r.orderItemSeqId] + (r.quantity ?: BigDecimal.ZERO) }
-        List lines = itemsByOrder[oid].collect { item ->
-            BigDecimal requested = item.quantity ?: BigDecimal.ZERO
+        reservations.each { r ->
+            BigDecimal usable = ((r.quantity ?: BigDecimal.ZERO) - (r.quantityNotAvailable ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
+            reservedByItem[r.orderItemSeqId] = reservedByItem[r.orderItemSeqId] + usable
+        }
+        List lines = itemsByOrder[oid].findAll {
+            !(it.statusId in ["ITEM_CANCELLED", "ITEM_COMPLETED", "ITEM_REJECTED"])
+        }.collect { item ->
+            BigDecimal requested = ((item.quantity ?: BigDecimal.ZERO) - (item.cancelQuantity ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
             BigDecimal reserved  = reservedByItem[item.orderItemSeqId]
             [requestedQuantity: requested, reservedQuantity: reserved,
              quantityNotReserved: (requested - reserved).max(BigDecimal.ZERO)]
@@ -2721,6 +2863,24 @@ private String getFacilityName(String facilityId) {
     return facility?.facilityName ?: facilityId
 }
 
+// The internal organization on an order (BILL_FROM_VENDOR on sales orders,
+// BILL_TO_CUSTOMER on purchase orders) must have a PartyAcctgPreference,
+// otherwise the stock createPaymentFromOrder ECA NPEs on order approval.
+private void ensurePartyAcctgPreference(String partyId) {
+    if (!partyId) {
+        return
+    }
+    def pref = EntityQuery.use(delegator).from("PartyAcctgPreference")
+        .where("partyId", partyId)
+        .queryOne()
+    if (!pref) {
+        delegator.makeValue("PartyAcctgPreference", [
+            partyId: partyId,
+            baseCurrencyUomId: "USD"
+        ]).create()
+    }
+}
+
 private void ensureOrderRole(String orderId, String partyId, String roleTypeId) {
     if (!orderId || !partyId || !roleTypeId) {
         return
@@ -2840,7 +3000,16 @@ private Map reserveSalesOrderInventory(String orderId) {
         if (!orderItem?.productId || !shipGroup?.facilityId) {
             continue
         }
-        BigDecimal requested = association.quantity ?: orderItem.quantity ?: BigDecimal.ZERO
+        // Dead lines hold no stock: skip cancelled/completed/rejected items and
+        // net out any partially cancelled quantity on the association.
+        if (orderItem.statusId in ["ITEM_CANCELLED", "ITEM_COMPLETED", "ITEM_REJECTED"]) {
+            continue
+        }
+        BigDecimal requested = (association.quantity ?: orderItem.quantity ?: BigDecimal.ZERO) -
+            (association.cancelQuantity ?: BigDecimal.ZERO)
+        if (requested <= BigDecimal.ZERO) {
+            continue
+        }
         BigDecimal alreadyReserved = (EntityQuery.use(delegator).from("OrderItemShipGrpInvRes")
             .where("orderId", orderId, "orderItemSeqId", association.orderItemSeqId,
                 "shipGroupSeqId", association.shipGroupSeqId).queryList() ?: [])
@@ -2848,23 +3017,42 @@ private Map reserveSalesOrderInventory(String orderId) {
         BigDecimal toReserve = requested - alreadyReserved
         BigDecimal notReserved = BigDecimal.ZERO
         if (toReserve > BigDecimal.ZERO) {
-            Map reserveResult = dispatcher.runSync("reserveProductInventoryByFacility", [
+            // Hard-allocation policy: only reserve what is actually available to
+            // promise in the facility. The stock service with requireInventory=N
+            // would reserve the full quantity anyway, recording the shortfall as a
+            // backorder row (quantityNotAvailable > 0, ATP driven negative) — those
+            // rows then poison the picklist and packing flows. Clamping the request
+            // to ATP means no backorder rows are ever created; the shortfall is
+            // simply reported as quantityNotReserved.
+            BigDecimal facilityAtp = BigDecimal.ZERO
+            Map atpResult = dispatcher.runSync("getInventoryAvailableByFacility", [
                 productId: orderItem.productId,
                 facilityId: shipGroup.facilityId,
-                orderId: orderId,
-                orderItemSeqId: association.orderItemSeqId,
-                shipGroupSeqId: association.shipGroupSeqId,
-                quantity: toReserve,
-                reservedDatetime: now,
-                requireInventory: "N",
-                reserveOrderEnumId: "INVRO_FIFO_REC",
                 userLogin: parameters.userLogin
             ])
-            // With requireInventory=N, insufficient stock is not a hard error — just track what wasn't reserved
-            if (ServiceUtil.isError(reserveResult)) {
-                notReserved = toReserve // treat entire quantity as unreserved, don't block approval
-            } else {
-                notReserved = reserveResult.quantityNotReserved ?: BigDecimal.ZERO
+            if (!ServiceUtil.isError(atpResult)) {
+                facilityAtp = (atpResult.availableToPromiseTotal ?: BigDecimal.ZERO).max(BigDecimal.ZERO)
+            }
+            BigDecimal reservable = toReserve.min(facilityAtp)
+            notReserved = toReserve - reservable
+            if (reservable > BigDecimal.ZERO) {
+                Map reserveResult = dispatcher.runSync("reserveProductInventoryByFacility", [
+                    productId: orderItem.productId,
+                    facilityId: shipGroup.facilityId,
+                    orderId: orderId,
+                    orderItemSeqId: association.orderItemSeqId,
+                    shipGroupSeqId: association.shipGroupSeqId,
+                    quantity: reservable,
+                    reservedDatetime: now,
+                    requireInventory: "N",
+                    reserveOrderEnumId: "INVRO_FIFO_REC",
+                    userLogin: parameters.userLogin
+                ])
+                if (ServiceUtil.isError(reserveResult)) {
+                    notReserved = toReserve // don't block approval; line stays unreserved
+                } else {
+                    notReserved += (reserveResult.quantityNotReserved ?: BigDecimal.ZERO)
+                }
             }
         }
         lineResults << [
@@ -2887,12 +3075,18 @@ private Map reserveSalesOrderInventory(String orderId) {
 private Map buildOrderReservationStatus(String orderId) {
     List orderItems = EntityQuery.use(delegator).from("OrderItem").where("orderId", orderId).queryList() ?: []
     // Batch: one query for all reservations instead of one per item.
+    // Only the available portion counts as reserved — legacy backorder rows
+    // (quantityNotAvailable > 0) must not make an order look pickable.
     Map<String, BigDecimal> reservedByItem = [:].withDefault { BigDecimal.ZERO }
     (EntityQuery.use(delegator).from("OrderItemShipGrpInvRes").where("orderId", orderId).queryList() ?: []).each { r ->
-        reservedByItem[r.orderItemSeqId] = reservedByItem[r.orderItemSeqId] + (r.quantity ?: BigDecimal.ZERO)
+        BigDecimal usable = ((r.quantity ?: BigDecimal.ZERO) - (r.quantityNotAvailable ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
+        reservedByItem[r.orderItemSeqId] = reservedByItem[r.orderItemSeqId] + usable
     }
-    List lines = orderItems.collect { item ->
-        BigDecimal requested = item.quantity ?: BigDecimal.ZERO
+    // Dead lines don't need stock — they must not block fullyReserved.
+    List lines = orderItems.findAll {
+        !(it.statusId in ["ITEM_CANCELLED", "ITEM_COMPLETED", "ITEM_REJECTED"])
+    }.collect { item ->
+        BigDecimal requested = ((item.quantity ?: BigDecimal.ZERO) - (item.cancelQuantity ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
         BigDecimal reserved  = reservedByItem[item.orderItemSeqId]
         [
             orderItemSeqId: item.orderItemSeqId,

@@ -13,16 +13,18 @@ All commands run from the OFBiz root (the directory containing `gradlew`).
 
 ### 1. Framework patches
 
-The plugin needs a small set of framework changes: multipart/`consumes` support in the REST layer, a CORS filter improvement for local development, a new feature-access filter, and a `createPaymentFromOrder` null-check fix. Each is a self-contained patch under [patches/](patches/), one file per change, with a description of what it does and why.
+The plugin needs exactly two framework changes, both in the REST layer (core Jersey wiring classes that cannot be extended from a plugin): multipart body extraction and per-operation `consumes` support. Each is a self-contained patch under [patches/](patches/), one file per change, with a description of what it does and why.
+
+Everything else lives inside the plugin itself:
+
+- The feature-access authorization filter ([src/main/java/org/apache/ofbiz/ws/rs/security/auth/FeatureAccessFilter.java](src/main/java/org/apache/ofbiz/ws/rs/security/auth/FeatureAccessFilter.java)) keeps the `org.apache.ofbiz.ws.rs.security.auth` package so the rest-api component's Jersey package scan registers it automatically — no framework patch needed.
+- The plugin's `createOrder` service ensures the order's internal organization has a `PartyAcctgPreference` (defaulting the base currency to USD), so the stock `createPaymentFromOrder` ECA never hits a missing-preference NPE — this replaced an earlier framework patch.
 
 If you are on this repository's branch, the changes are already present. To apply them to a vanilla OFBiz checkout of the same trunk revision, run from the OFBiz root:
 
 ```sh
-git apply plugins/common-api/patches/OFBIZ-XXXX-createPaymentFromOrder-null-check.patch
 git apply plugins/common-api/patches/OFBIZ-XXXX-rest-consumes-from-operation.patch
 git apply plugins/common-api/patches/OFBIZ-XXXX-rest-multipart-body-extraction.patch
-git apply plugins/common-api/patches/OFBIZ-XXXX-cors-allow-localhost-dev-origins.patch
-git apply plugins/common-api/patches/OFBIZ-XXXX-feature-access-filter.patch
 ```
 
 or all at once:
@@ -31,7 +33,7 @@ or all at once:
 git apply plugins/common-api/patches/*.patch
 ```
 
-Each patch applies independently and in any order (they touch disjoint files except where noted in a patch's own header). To add a new one, generate it the same way `createPaymentFromOrder-null-check.patch` was made: a `git diff`/`git diff --no-index` for the change, with a From/Date/Subject header and a short rationale prepended — see any existing file in [patches/](patches/) for the format.
+Each patch applies independently and in any order (they touch disjoint files except where noted in a patch's own header). To add a new one (only when the change truly cannot live in the plugin): a `git diff`/`git diff --no-index` for the change, with a From/Date/Subject header and a short rationale prepended — see any existing file in [patches/](patches/) for the format.
 
 ### 2. Security configuration (required, not in the patch)
 
@@ -51,7 +53,7 @@ Secrets are deliberately excluded from the patch. In `framework/security/config/
    cors.origins.allowed=http://localhost:4200,http://127.0.0.1:4200
    ```
 
-   Add the Flutter dev origins you use as needed. With `OFBIZ-XXXX-cors-allow-localhost-dev-origins.patch` applied, the CORS filter also accepts any `http://localhost:*` or `http://127.0.0.1:*` origin to ease local development.
+   Add every dev origin your clients use (Angular, Flutter web, etc.) — the stock OFBiz CORS filter only allows origins listed in this property.
 
 ### 3. Load seed and demo data
 
