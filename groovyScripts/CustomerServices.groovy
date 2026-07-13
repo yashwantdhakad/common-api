@@ -231,7 +231,9 @@ def getCustomer() {
         fields.contentDate = pc.fromDate ? pc.fromDate.toString() : null
         fields
     }
-    customerDetail.payments = []
+    Map paymentsResult = dispatcher.runSync("getPartyPaymentMethods",
+        [partyId: partyId, userLogin: parameters.userLogin])
+    customerDetail.payments = ServiceUtil.isError(paymentsResult) ? [] : (paymentsResult.resultList ?: [])
     customerDetail.postalAddressList = []
     customerDetail.emailAddressList = []
     customerDetail.telecomNumberList = []

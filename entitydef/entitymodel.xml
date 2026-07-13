@@ -203,4 +203,31 @@ under the License.
         </relation>
     </entity>
 
+    <entity entity-name="CommonDataExchangeJob"
+            package-name="org.apache.ofbiz.commonapi.dataexchange"
+            title="Common API Data Exchange Job">
+        <field name="dataExchangeJobId" type="id"/>
+        <field name="jobType" type="id"/>
+        <field name="entityType" type="id"/>
+        <field name="statusId" type="id"/>
+        <field name="sourceFileName" type="name"/>
+        <field name="resultFileName" type="name"/>
+        <field name="errorFileName" type="name"/>
+        <field name="sourceContentId" type="id"/>
+        <field name="resultContentId" type="id"/>
+        <field name="errorContentId" type="id"/>
+        <field name="totalRows" type="numeric"/>
+        <field name="successRows" type="numeric"/>
+        <field name="failedRows" type="numeric"/>
+        <field name="dryRun" type="indicator"/>
+        <field name="errorMessage" type="very-long"/>
+        <field name="createdAt" type="date-time"/>
+        <field name="completedAt" type="date-time"/>
+        <field name="createdByUserLogin" type="id-vlong"/>
+        <prim-key field="dataExchangeJobId"/>
+        <relation type="one" rel-entity-name="UserLogin">
+            <key-map field-name="createdByUserLogin" rel-field-name="userLoginId"/>
+        </relation>
+    </entity>
+
 </entitymodel>

@@ -28,6 +28,34 @@ under the License.
         </operation>
     </resource>
 
+    <resource name="DataExchange" path="data-exchange" displayName="Data Exchange"
+              description="CSV import/export migration tools backed by OFBiz Content">
+        <operation verb="get" path="/jobs" description="List data exchange jobs">
+            <service name="listDataExchangeJobs"/>
+        </operation>
+        <operation verb="post" path="/exports" description="Export entity data to CSV">
+            <service name="exportDataExchangeCsv"/>
+        </operation>
+        <operation verb="post" path="/validations" consumes="multipart/form-data" description="Validate an import CSV before final import">
+            <service name="validateDataExchangeCsv"/>
+        </operation>
+        <operation verb="post" path="/imports" consumes="multipart/form-data" description="Import entity data from CSV">
+            <service name="importDataExchangeCsv"/>
+        </operation>
+        <operation verb="get" path="/templates/{entityType}" description="Download CSV import template">
+            <service name="getDataExchangeTemplate"/>
+        </operation>
+        <operation verb="get" path="/jobs/{jobId}/result" description="Download job result CSV">
+            <service name="downloadDataExchangeJobResult"/>
+        </operation>
+        <operation verb="get" path="/jobs/{jobId}/errors" description="Download job error CSV">
+            <service name="downloadDataExchangeJobErrors"/>
+        </operation>
+        <operation verb="post" path="/jobs/{jobId}/cancel" description="Cancel a pending data exchange job">
+            <service name="cancelDataExchangeJob"/>
+        </operation>
+    </resource>
+
     <resource name="Customers" path="customers" displayName="Customers"
               description="Customer list and detail endpoints">
         <operation verb="get" description="Get paged customer list">
@@ -148,6 +176,24 @@ under the License.
         </operation>
         <operation verb="post" path="/{partyId}/addresses" description="Add a party address">
             <service name="createCommonPartyAddress"/>
+        </operation>
+        <operation verb="get" path="/{partyId}/payment-methods" description="List party payment methods">
+            <service name="getPartyPaymentMethods"/>
+        </operation>
+        <operation verb="post" path="/{partyId}/payment-methods/credit-cards" description="Add a credit card">
+            <service name="createPartyCreditCard"/>
+        </operation>
+        <operation verb="put" path="/{partyId}/payment-methods/credit-cards/{paymentMethodId}" description="Update a credit card">
+            <service name="updatePartyCreditCard"/>
+        </operation>
+        <operation verb="post" path="/{partyId}/payment-methods/bank-accounts" description="Add a bank account">
+            <service name="createPartyEftAccount"/>
+        </operation>
+        <operation verb="put" path="/{partyId}/payment-methods/bank-accounts/{paymentMethodId}" description="Update a bank account">
+            <service name="updatePartyEftAccount"/>
+        </operation>
+        <operation verb="delete" path="/{partyId}/payment-methods/{paymentMethodId}" description="Remove (expire) a payment method">
+            <service name="deletePartyPaymentMethod"/>
         </operation>
         <operation verb="put" path="/{partyId}/addresses/{contactMechId}" description="Update a party address">
             <service name="updateCommonPartyAddress"/>
@@ -273,16 +319,29 @@ under the License.
                 <service name="getMySecurityFeatures"/>
             </operation>
         </resource>
-        <resource name="ErpRoles" path="erp-roles" displayName="ERP Roles">
-            <operation verb="get" description="List assignable ERP role groups">
+        <resource name="ErpAccessGroups" path="access-groups" displayName="ERP Access Groups">
+            <operation verb="get" description="List assignable ERP access groups">
+                <service name="getErpAccessGroups"/>
+            </operation>
+        </resource>
+        <resource name="ErpRoles" path="erp-roles" displayName="ERP Access Groups">
+            <operation verb="get" description="Compatibility alias for assignable ERP access groups">
                 <service name="getErpRoles"/>
             </operation>
         </resource>
-        <resource name="UserErpRoles" path="/{targetUserLoginId}/erp-roles" displayName="User ERP Roles">
-            <operation verb="get" description="Get a user's ERP roles">
+        <resource name="UserErpAccessGroups" path="/{targetUserLoginId}/access-groups" displayName="User ERP Access Groups">
+            <operation verb="get" description="Get a user's ERP access groups">
+                <service name="getUserErpAccessGroups"/>
+            </operation>
+            <operation verb="put" description="Replace a user's ERP access groups">
+                <service name="assignUserErpAccessGroups"/>
+            </operation>
+        </resource>
+        <resource name="UserErpRoles" path="/{targetUserLoginId}/erp-roles" displayName="User ERP Access Groups">
+            <operation verb="get" description="Compatibility alias for a user's ERP access groups">
                 <service name="getUserErpRoles"/>
             </operation>
-            <operation verb="put" description="Replace a user's ERP roles">
+            <operation verb="put" description="Compatibility alias for replacing a user's ERP access groups">
                 <service name="assignUserErpRoles"/>
             </operation>
         </resource>
@@ -326,6 +385,50 @@ under the License.
         <operation verb="put" path="/{productCategoryId}" description="Update a category">
             <service name="updateCategory"/>
         </operation>
+    </resource>
+
+    <resource name="Reports" path="reports" displayName="Reports"
+              description="OFBiz-native operational, inventory, supplier, cashflow, and accounting reports">
+        <resource name="ReportSales" path="sales" displayName="Sales Reports">
+            <operation verb="get" path="overview" description="Sales KPI overview">
+                <service name="getReportSalesOverview"/>
+            </operation>
+            <operation verb="get" path="trend" description="Sales trend by day">
+                <service name="getReportSalesTrend"/>
+            </operation>
+            <operation verb="get" path="top-products" description="Top products by sales revenue">
+                <service name="getReportTopProducts"/>
+            </operation>
+            <operation verb="get" path="supplier-risk" description="Supplier open PO risk signals">
+                <service name="getReportSupplierRisk"/>
+            </operation>
+        </resource>
+        <resource name="ReportInventory" path="inventory" displayName="Inventory Reports">
+            <operation verb="get" path="overview" description="Inventory KPI overview">
+                <service name="getReportInventoryOverview"/>
+            </operation>
+            <operation verb="get" path="low-stock-by-facility" description="Low stock by facility">
+                <service name="getReportLowStockByFacility"/>
+            </operation>
+            <operation verb="get" path="supplier-return-signals" description="Supplier return signals">
+                <service name="getReportSupplierReturnSignals"/>
+            </operation>
+        </resource>
+        <resource name="ReportCashflow" path="cashflow" displayName="Cashflow Reports">
+            <operation verb="get" path="forecast" description="Cashflow forecast from invoice due dates">
+                <service name="getReportCashflowForecast"/>
+            </operation>
+        </resource>
+        <resource name="ReportVendors" path="vendors" displayName="Vendor Reports">
+            <operation verb="get" path="performance" description="Vendor performance scorecard">
+                <service name="getReportVendorPerformance"/>
+            </operation>
+        </resource>
+        <resource name="ReportAccounting" path="accounting" displayName="Accounting Reports">
+            <operation verb="get" path="trial-balance" description="Trial balance">
+                <service name="getReportTrialBalance"/>
+            </operation>
+        </resource>
     </resource>
 
     <!-- Accounting REST Mappings -->
@@ -877,6 +980,15 @@ under the License.
         </operation>
     </resource>
 
+    <resource name="ExchangeRates" path="accounting/exchange-rates" displayName="Currency Exchange Rates">
+        <operation verb="get" description="List dated currency exchange rates">
+            <service name="listExchangeRates"/>
+        </operation>
+        <operation verb="post" description="Create a dated currency exchange rate (auto-maintains reverse)">
+            <service name="createExchangeRate"/>
+        </operation>
+    </resource>
+
     <resource name="AcctgTranses" path="accounting/acctg-transes" displayName="Accounting Transactions">
         <resource name="SearchTransactions" path="page" displayName="Search Transactions Paged">
             <operation verb="get" description="Search transactions paged">
@@ -995,6 +1107,9 @@ under the License.
         </operation>
         <operation verb="get" path="by-order/{orderId}" description="Get picklist orders by orderId">
             <service name="getPicklistOrdersByOrder"/>
+        </operation>
+        <operation verb="get" path="by-bin/{picklistBinId}" description="Get picklist by picklist bin">
+            <service name="getPicklistByBin"/>
         </operation>
         <operation verb="post" path="{picklistId}/mark-picked" description="Mark picklist as picked">
             <service name="markPicked"/>
@@ -1393,6 +1508,41 @@ under the License.
         <operation verb="get" path="history" description="List recent email communication events">
             <service name="getCommunicationEventsHistory"/>
         </operation>
+    </resource>
+
+    <!-- ════ Support Tickets ════════════════════════════════════════════════ -->
+    <resource name="Support" path="support" displayName="Support"
+              description="Support ticket (CustRequest) management endpoints">
+        <resource name="SupportTickets" path="tickets" displayName="Support Tickets">
+            <!-- GET  /support/tickets/my   — tickets owned by the current user -->
+            <operation verb="get" path="my" description="List my support tickets (paged)">
+                <service name="listMySupportTickets"/>
+            </operation>
+            <!-- GET  /support/tickets      — admin: all tickets with optional filters -->
+            <operation verb="get" description="List all support tickets (admin, paged)">
+                <service name="listAllSupportTickets"/>
+            </operation>
+            <!-- POST /support/tickets      — create a new ticket -->
+            <operation verb="post" description="Create a support ticket">
+                <service name="createSupportTicket"/>
+            </operation>
+            <!-- GET  /support/tickets/{id} -->
+            <operation verb="get" path="/{custRequestId}" description="Get a support ticket by ID">
+                <service name="getSupportTicket"/>
+            </operation>
+            <!-- PATCH /support/tickets/{id}/status -->
+            <operation verb="patch" path="/{custRequestId}/status" description="Update ticket status">
+                <service name="updateSupportTicketStatus"/>
+            </operation>
+            <!-- PATCH /support/tickets/{id}/assign -->
+            <operation verb="patch" path="/{custRequestId}/assign" description="Assign ticket to a user">
+                <service name="assignSupportTicket"/>
+            </operation>
+            <!-- POST /support/tickets/{id}/comments -->
+            <operation verb="post" path="/{custRequestId}/comments" description="Add a comment to a ticket">
+                <service name="addSupportTicketComment"/>
+            </operation>
+        </resource>
     </resource>
 
 </api>

@@ -653,3 +653,108 @@ private void applyGlAccountDefaults(Map ctx) {
         ctx.accountName = ctx.description ?: ctx.accountCode ?: ctx.glAccountId
     }
 }
+
+// ──────────────────────────────────────────────────────────────────────
+//  CURRENCY EXCHANGE RATES (UomConversionDated)
+//  convertUom NPEs during invoice/payment creation when the order currency
+//  differs from the organization base currency and no dated rate exists —
+//  these services let rates be maintained from the app.
+// ──────────────────────────────────────────────────────────────────────
+
+def listExchangeRates() {
+    String uomId = parameters.uomId
+    String uomIdTo = parameters.uomIdTo
+
+    // Currency uoms only, for both filtering and display names
+    Map currencyById = [:]
+    (EntityQuery.use(delegator).from("Uom")
+        .where("uomTypeId", "CURRENCY_MEASURE").cache(true).queryList() ?: []).each {
+        currencyById[it.uomId] = it
+    }
+
+    def query = EntityQuery.use(delegator).from("UomConversionDated")
+    List conditions = []
+    if (uomId) conditions << EntityCondition.makeCondition("uomId", uomId)
+    if (uomIdTo) conditions << EntityCondition.makeCondition("uomIdTo", uomIdTo)
+    if (conditions) query = query.where(EntityCondition.makeCondition(conditions, EntityOperator.AND))
+    List raw = query.orderBy("uomId", "uomIdTo", "-fromDate").queryList() ?: []
+
+    Timestamp now = new Timestamp(System.currentTimeMillis())
+    Map result = ServiceUtil.returnSuccess()
+    result.resultList = raw.findAll { currencyById[it.uomId] && currencyById[it.uomIdTo] }.collect { r ->
+        boolean active = (r.fromDate == null || !r.fromDate.after(now)) &&
+                         (r.thruDate == null || r.thruDate.after(now))
+        [
+            uomId            : r.uomId,
+            uomDescription   : currencyById[r.uomId]?.description ?: r.uomId,
+            uomIdTo          : r.uomIdTo,
+            uomToDescription : currencyById[r.uomIdTo]?.description ?: r.uomIdTo,
+            conversionFactor : r.conversionFactor,
+            fromDate         : r.fromDate?.toString(),
+            thruDate         : r.thruDate?.toString(),
+            active           : active
+        ]
+    }
+    return result
+}
+
+def createExchangeRate() {
+    String uomId = parameters.uomId?.toString()?.trim()
+    String uomIdTo = parameters.uomIdTo?.toString()?.trim()
+    if (!uomId || !uomIdTo || uomId == uomIdTo) {
+        return ServiceUtil.returnError("Two different currency codes are required")
+    }
+    BigDecimal factor
+    try {
+        factor = new BigDecimal(parameters.conversionFactor.toString())
+    } catch (Exception ignored) {
+        return ServiceUtil.returnError("conversionFactor must be a number")
+    }
+    if (factor <= BigDecimal.ZERO) {
+        return ServiceUtil.returnError("conversionFactor must be greater than zero")
+    }
+    for (String code : [uomId, uomIdTo]) {
+        def uom = EntityQuery.use(delegator).from("Uom").where("uomId", code).cache(true).queryOne()
+        if (!uom || uom.uomTypeId != "CURRENCY_MEASURE") {
+            return ServiceUtil.returnError("Not a currency: " + code)
+        }
+    }
+    Timestamp fromDate = parameters.fromDate ?: new Timestamp(System.currentTimeMillis())
+    boolean withReverse = !"N".equalsIgnoreCase(parameters.withReverse?.toString())
+
+    createDatedRate(uomId, uomIdTo, factor, fromDate)
+    if (withReverse) {
+        // Keep the opposite direction usable too — a one-way-only rate is the
+        // exact gap that crashes invoice creation on the reverse conversion.
+        createDatedRate(uomIdTo, uomId, BigDecimal.ONE.divide(factor, 10, java.math.RoundingMode.HALF_UP), fromDate)
+    }
+
+    Map result = ServiceUtil.returnSuccess()
+    result.uomId = uomId
+    result.uomIdTo = uomIdTo
+    return result
+}
+
+// Closes any open-ended rate for the pair at fromDate, then creates the new
+// row — so convertUom's date filter always resolves exactly one rate.
+private void createDatedRate(String uomId, String uomIdTo, BigDecimal factor, Timestamp fromDate) {
+    List open = EntityQuery.use(delegator).from("UomConversionDated")
+        .where(EntityCondition.makeCondition([
+            EntityCondition.makeCondition("uomId", uomId),
+            EntityCondition.makeCondition("uomIdTo", uomIdTo),
+            EntityCondition.makeCondition("thruDate", EntityOperator.EQUALS, null)
+        ], EntityOperator.AND)).queryList() ?: []
+    for (def row : open) {
+        if (row.fromDate != null && !row.fromDate.before(fromDate)) {
+            continue // future-dated row, leave alone
+        }
+        row.thruDate = fromDate
+        row.store()
+    }
+    delegator.makeValue("UomConversionDated", [
+        uomId           : uomId,
+        uomIdTo         : uomIdTo,
+        fromDate        : fromDate,
+        conversionFactor: factor
+    ]).create()
+}

@@ -137,6 +137,7 @@ def getCategory() {
 
 def createCategory() {
     Map ctx = [userLogin: parameters.userLogin]
+    copyIfPresent(parameters, ctx, "productCategoryId")
     copyIfPresent(parameters, ctx, "productCategoryTypeId")
     copyIfPresent(parameters, ctx, "categoryName")
     copyIfPresent(parameters, ctx, "description")

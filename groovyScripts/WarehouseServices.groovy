@@ -532,28 +532,73 @@ def updateShipmentPackageTrackingCode() {
     return result
 }
 
-private void ensureShipmentItemsIssued(String shipmentId, Map userLogin) {
-    if (!shipmentId) return
-    
+/** Safety net for recovered shipments: the sales-invoice ECA fires when a
+ *  shipment is packed through updateShipment, but a shipment that was packed
+ *  before its items were issued had nothing to bill at that moment. After
+ *  shipping, create the invoice explicitly if the issuances are unbilled. */
+private void ensureShipmentInvoiced(String shipmentId, Map userLogin) {
+    List issuances = EntityQuery.use(delegator).from("ItemIssuance")
+        .where("shipmentId", shipmentId).queryList() ?: []
+    if (!issuances) {
+        return
+    }
+    boolean anyBilled = issuances.any { iss ->
+        EntityQuery.use(delegator).from("OrderItemBilling")
+            .where("itemIssuanceId", iss.itemIssuanceId).queryCount() > 0
+    }
+    if (anyBilled) {
+        return
+    }
+    Map invoiceResult = dispatcher.runSync("createInvoicesFromShipment", [
+        shipmentId: shipmentId,
+        userLogin: userLogin
+    ])
+    if (ServiceUtil.isError(invoiceResult)) {
+        logWarning("Could not create invoice for shipment " + shipmentId + ": "
+            + ServiceUtil.getErrorMessage(invoiceResult))
+    }
+}
+
+/** Issues shipment items from their reservations. Returns null on success or an
+ *  error map — callers MUST abort the status change on error, otherwise the
+ *  shipment ends up PACKED with no issuance and OFBiz then forbids issuing
+ *  (checkCanChangeShipmentStatusPacked), leaving it permanently stuck. */
+private Map ensureShipmentItemsIssued(String shipmentId, Map userLogin) {
+    if (!shipmentId) return null
+
     // Check if any ItemIssuance records already exist
     long issuanceCount = EntityQuery.use(delegator).from("ItemIssuance").where("shipmentId", shipmentId).queryCount()
     if (issuanceCount > 0) {
-        return // Already issued
+        return null // Already issued
     }
-    
+
+    // Recovery: a shipment packed by the old flow without issuance cannot be
+    // issued (stock permission blocks any issue while PACKED) and PACKED has
+    // no service-valid way back — flip to PICKED at entity level for the
+    // duration of the issuance, then restore. The status flip must stay
+    // entity-level in both directions: re-entering PACKED through
+    // updateShipment would try to create a duplicate ShipmentStatus history
+    // row (PK statusId+shipmentId) and fail.
+    def shipment = EntityQuery.use(delegator).from("Shipment").where("shipmentId", shipmentId).queryOne()
+    boolean restorePacked = shipment && "SHIPMENT_PACKED".equals(shipment.statusId)
+    if (restorePacked) {
+        shipment.statusId = "SHIPMENT_PICKED"
+        shipment.store()
+    }
+
     // Get OrderShipment links
     List orderShipments = EntityQuery.use(delegator).from("OrderShipment")
         .where("shipmentId", shipmentId)
         .queryList() ?: []
-        
+
     for (def os : orderShipments) {
         if (os.orderItemSeqId == "_NA_") continue
-        
+
         // Find if there is an OrderItemShipGrpInvRes for this order item
         List itemResList = EntityQuery.use(delegator).from("OrderItemShipGrpInvRes")
             .where("orderId", os.orderId, "orderItemSeqId", os.orderItemSeqId, "shipGroupSeqId", os.shipGroupSeqId)
             .queryList() ?: []
-            
+
         if (itemResList) {
             for (def res : itemResList) {
                 // Issue only the available portion of the reservation. Backordered
@@ -563,7 +608,7 @@ private void ensureShipmentItemsIssued(String shipmentId, Map userLogin) {
                 if (issuable <= BigDecimal.ZERO) {
                     continue
                 }
-                dispatcher.runSync("issueOrderItemShipGrpInvResToShipment", [
+                Map issueResult = dispatcher.runSync("issueOrderItemShipGrpInvResToShipment", [
                     shipmentId: shipmentId,
                     orderId: res.orderId,
                     orderItemSeqId: res.orderItemSeqId,
@@ -572,9 +617,12 @@ private void ensureShipmentItemsIssued(String shipmentId, Map userLogin) {
                     quantity: issuable,
                     userLogin: userLogin
                 ])
+                if (ServiceUtil.isError(issueResult)) {
+                    return issueResult
+                }
             }
         } else {
-            dispatcher.runSync("issueOrderItemToShipment", [
+            Map issueResult = dispatcher.runSync("issueOrderItemToShipment", [
                 shipmentId: shipmentId,
                 orderId: os.orderId,
                 orderItemSeqId: os.orderItemSeqId,
@@ -582,8 +630,19 @@ private void ensureShipmentItemsIssued(String shipmentId, Map userLogin) {
                 quantity: os.quantity,
                 userLogin: userLogin
             ])
+            if (ServiceUtil.isError(issueResult)) {
+                return issueResult
+            }
         }
     }
+    if (restorePacked) {
+        // Issuance succeeded — put the shipment back exactly where it was; the
+        // PACKED history row from the original pack already exists.
+        shipment.refresh()
+        shipment.statusId = "SHIPMENT_PACKED"
+        shipment.store()
+    }
+    return null
 }
 
 def updateShipmentStatus() {
@@ -594,7 +653,26 @@ def updateShipmentStatus() {
     }
 
     if ("SHIPMENT_PACKED".equals(statusId) || "SHIPMENT_SHIPPED".equals(statusId)) {
-        ensureShipmentItemsIssued(shipmentId, parameters.userLogin)
+        Map issueError = ensureShipmentItemsIssued(shipmentId, parameters.userLogin)
+        if (issueError != null) {
+            return issueError
+        }
+    }
+
+    // Shipping requires passing through PACKED; the issuance recovery above may
+    // also have moved a stuck PACKED shipment back to PICKED.
+    if ("SHIPMENT_SHIPPED".equals(statusId)) {
+        def current = EntityQuery.use(delegator).from("Shipment").where("shipmentId", shipmentId).queryOne()
+        if (current && current.statusId in ["SHIPMENT_INPUT", "SHIPMENT_SCHEDULED", "SHIPMENT_PICKED"]) {
+            Map packResult = dispatcher.runSync("updateShipment", [
+                shipmentId: shipmentId,
+                statusId: "SHIPMENT_PACKED",
+                userLogin: parameters.userLogin
+            ])
+            if (ServiceUtil.isError(packResult)) {
+                return packResult
+            }
+        }
     }
 
     Map serviceResult = dispatcher.runSync("updateShipment", [
@@ -606,6 +684,9 @@ def updateShipmentStatus() {
         return serviceResult
     }
 
+    if ("SHIPMENT_SHIPPED".equals(statusId)) {
+        ensureShipmentInvoiced(shipmentId, parameters.userLogin)
+    }
     return ServiceUtil.returnSuccess()
 }
 
@@ -619,9 +700,18 @@ def shipShipment() {
         return ServiceUtil.returnError("Shipment not found: " + shipmentId)
     }
     if ("SHIPMENT_SHIPPED".equals(shipment.statusId)) {
+        // Idempotent re-call: still backfill the invoice if the shipment was
+        // shipped through the recovery path before billing existed.
+        ensureShipmentInvoiced(shipmentId, parameters.userLogin)
         return ServiceUtil.returnSuccess()
     }
-    ensureShipmentItemsIssued(shipmentId, parameters.userLogin)
+    Map issueError = ensureShipmentItemsIssued(shipmentId, parameters.userLogin)
+    if (issueError != null) {
+        return issueError
+    }
+    // Re-read: the issuance recovery may have moved a stuck PACKED shipment
+    // back to PICKED, in which case the pack step below must run again.
+    shipment.refresh()
     // OFBiz only allows SHIPPED from PACKED, so walk the status chain. Setting
     // PACKED also fires the stock ECAs (sales invoice creation among them).
     if (shipment.statusId in ["SHIPMENT_INPUT", "SHIPMENT_SCHEDULED", "SHIPMENT_PICKED"]) {
@@ -639,7 +729,11 @@ def shipShipment() {
         statusId: "SHIPMENT_SHIPPED",
         userLogin: parameters.userLogin
     ])
-    return ServiceUtil.isError(serviceResult) ? serviceResult : ServiceUtil.returnSuccess()
+    if (ServiceUtil.isError(serviceResult)) {
+        return serviceResult
+    }
+    ensureShipmentInvoiced(shipmentId, parameters.userLogin)
+    return ServiceUtil.returnSuccess()
 }
 
 def getShipmentBoxTypes() {
@@ -1217,123 +1311,135 @@ def createShipmentFromPicklist() {
     if (!bins) {
         return ServiceUtil.returnError("Picklist has no bins")
     }
-    def firstBin = bins[0]
-    String primaryOrderId = firstBin.primaryOrderId
-    String shipGroupSeqId = firstBin.primaryShipGroupSeqId ?: "00001"
     String facilityId = picklist.facilityId
-
-    // Return existing shipment if already created for first bin
-    def existingOrderShipment = EntityQuery.use(delegator).from("OrderShipment")
-        .where("orderId", primaryOrderId, "shipGroupSeqId", shipGroupSeqId).queryFirst()
-    if (existingOrderShipment?.shipmentId) {
-        Map result = ServiceUtil.returnSuccess()
-        result.shipmentId = existingOrderShipment.shipmentId
-        return result
-    }
-
-    def orderHeader = primaryOrderId ?
-        EntityQuery.use(delegator).from("OrderHeader").where("orderId", primaryOrderId).queryOne() : null
-    def shipGroup = primaryOrderId ?
-        EntityQuery.use(delegator).from("OrderItemShipGroup")
-            .where("orderId", primaryOrderId, "shipGroupSeqId", shipGroupSeqId).queryFirst() : null
+    Timestamp now = new Timestamp(System.currentTimeMillis())
     def facility = facilityId ?
         EntityQuery.use(delegator).from("Facility").where("facilityId", facilityId).queryOne() : null
-    def billToRole = primaryOrderId ?
-        EntityQuery.use(delegator).from("OrderRole")
-            .where("orderId", primaryOrderId, "roleTypeId", "BILL_TO_CUSTOMER").queryFirst() : null
-    def shipToRole = primaryOrderId ?
-        EntityQuery.use(delegator).from("OrderRole")
-            .where("orderId", primaryOrderId, "roleTypeId", "SHIP_TO_CUSTOMER").queryFirst() : null
 
-    // Resolve ship-to address from order's SHIPPING_LOCATION contact mech
-    def shippingContactMech = primaryOrderId ?
-        EntityQuery.use(delegator).from("OrderContactMech")
-            .where("orderId", primaryOrderId, "contactMechPurposeTypeId", "SHIPPING_LOCATION").queryFirst() : null
-
-    Timestamp now = new Timestamp(System.currentTimeMillis())
-
-    // Create Shipment
-    Map shipCtx = [
-        shipmentTypeId: "SALES_SHIPMENT",
-        statusId: "SHIPMENT_INPUT",
-        primaryOrderId: primaryOrderId,
-        primaryShipGroupSeqId: shipGroupSeqId,
-        originFacilityId: facilityId,
-        partyIdFrom: facility?.ownerPartyId,
-        partyIdTo: (shipToRole?.partyId ?: billToRole?.partyId),
-        destinationContactMechId: shippingContactMech?.contactMechId,
-        estimatedShipDate: shipGroup?.shipByDate ?: now,
-        createdDate: now,
-        userLogin: parameters.userLogin
-    ]
-    Map shipResult = dispatcher.runSync("createShipment", shipCtx)
-    if (ServiceUtil.isError(shipResult)) {
-        return shipResult
+    Map<String, List> binsByOrderGroup = [:].withDefault { [] }
+    bins.each { bin ->
+        if (!bin.primaryOrderId) return
+        String shipGroupSeqId = bin.primaryShipGroupSeqId ?: "00001"
+        binsByOrderGroup["${bin.primaryOrderId}::${shipGroupSeqId}".toString()] << bin
     }
-    String shipmentId = shipResult.shipmentId
+    if (binsByOrderGroup.isEmpty()) {
+        return ServiceUtil.returnError("Picklist bins are missing order references")
+    }
 
-    // Create ShipmentRouteSegment from order ship group
-    if (shipGroup?.carrierPartyId || shipGroup?.shipmentMethodTypeId) {
-        dispatcher.runSync("createShipmentRouteSegment", [
-            shipmentId: shipmentId,
+    List shipments = []
+    binsByOrderGroup.each { String key, List groupBins ->
+        String[] keyParts = key.split("::", 2)
+        String primaryOrderId = keyParts[0]
+        String shipGroupSeqId = keyParts.length > 1 ? keyParts[1] : "00001"
+
+        def existingOrderShipment = EntityQuery.use(delegator).from("OrderShipment")
+            .where("orderId", primaryOrderId, "shipGroupSeqId", shipGroupSeqId).queryFirst()
+        if (existingOrderShipment?.shipmentId) {
+            shipments << [
+                orderId: primaryOrderId,
+                shipGroupSeqId: shipGroupSeqId,
+                shipmentId: existingOrderShipment.shipmentId,
+                reused: true
+            ]
+            return
+        }
+
+        def shipGroup = EntityQuery.use(delegator).from("OrderItemShipGroup")
+            .where("orderId", primaryOrderId, "shipGroupSeqId", shipGroupSeqId).queryFirst()
+        def billToRole = EntityQuery.use(delegator).from("OrderRole")
+            .where("orderId", primaryOrderId, "roleTypeId", "BILL_TO_CUSTOMER").queryFirst()
+        def shipToRole = EntityQuery.use(delegator).from("OrderRole")
+            .where("orderId", primaryOrderId, "roleTypeId", "SHIP_TO_CUSTOMER").queryFirst()
+        def shippingContactMech = EntityQuery.use(delegator).from("OrderContactMech")
+            .where("orderId", primaryOrderId, "contactMechPurposeTypeId", "SHIPPING_LOCATION").queryFirst()
+
+        Map shipCtx = [
+            shipmentTypeId: "SALES_SHIPMENT",
+            statusId: "SHIPMENT_INPUT",
+            primaryOrderId: primaryOrderId,
+            primaryShipGroupSeqId: shipGroupSeqId,
             originFacilityId: facilityId,
-            shipmentMethodTypeId: shipGroup.shipmentMethodTypeId,
-            carrierPartyId: shipGroup.carrierPartyId ?: "_NA_",
+            partyIdFrom: facility?.ownerPartyId,
+            partyIdTo: (shipToRole?.partyId ?: billToRole?.partyId),
+            destinationContactMechId: shippingContactMech?.contactMechId,
+            estimatedShipDate: shipGroup?.shipByDate ?: now,
+            createdDate: now,
             userLogin: parameters.userLogin
-        ])
-    }
+        ]
+        Map shipResult = dispatcher.runSync("createShipment", shipCtx)
+        if (ServiceUtil.isError(shipResult)) {
+            throw new RuntimeException(ServiceUtil.getErrorMessage(shipResult))
+        }
+        String shipmentId = shipResult.shipmentId
 
-    long seqNum = 1L
-    for (def bin : bins) {
-        List items = EntityQuery.use(delegator).from("PicklistItem")
-            .where("picklistBinId", bin.picklistBinId).queryList() ?: []
-        for (def item : items) {
-            def orderItem = EntityQuery.use(delegator).from("OrderItem")
-                .where("orderId", item.orderId, "orderItemSeqId", item.orderItemSeqId).queryOne()
-            if (!orderItem) continue
-            String itemSeqId = String.format("%05d", seqNum++)
-            Map itemResult = dispatcher.runSync("createShipmentItem", [
+        if (shipGroup?.carrierPartyId || shipGroup?.shipmentMethodTypeId) {
+            dispatcher.runSync("createShipmentRouteSegment", [
                 shipmentId: shipmentId,
-                shipmentItemSeqId: itemSeqId,
-                productId: orderItem.productId,
-                quantity: item.quantity,
-                shipmentContentDescription: orderItem.itemDescription,
+                originFacilityId: facilityId,
+                shipmentMethodTypeId: shipGroup.shipmentMethodTypeId,
+                carrierPartyId: shipGroup.carrierPartyId ?: "_NA_",
                 userLogin: parameters.userLogin
             ])
-            if (!ServiceUtil.isError(itemResult)) {
-                // Link order item → shipment item
-                try {
-                    delegator.makeValue("OrderShipment", [
-                        orderId: item.orderId,
-                        orderItemSeqId: item.orderItemSeqId,
-                        shipGroupSeqId: item.shipGroupSeqId ?: "00001",
-                        shipmentId: shipmentId,
-                        shipmentItemSeqId: itemSeqId,
-                        quantity: item.quantity
-                    ]).create()
-                } catch (Exception ignored) {}
+        }
+
+        long seqNum = 1L
+        groupBins.each { bin ->
+            List items = EntityQuery.use(delegator).from("PicklistItem")
+                .where("picklistBinId", bin.picklistBinId).queryList() ?: []
+            items.findAll { it.orderId == primaryOrderId && ((it.shipGroupSeqId ?: "00001") == shipGroupSeqId) }.each { item ->
+                def orderItem = EntityQuery.use(delegator).from("OrderItem")
+                    .where("orderId", item.orderId, "orderItemSeqId", item.orderItemSeqId).queryOne()
+                if (!orderItem) return
+                String itemSeqId = String.format("%05d", seqNum++)
+                Map itemResult = dispatcher.runSync("createShipmentItem", [
+                    shipmentId: shipmentId,
+                    shipmentItemSeqId: itemSeqId,
+                    productId: orderItem.productId,
+                    quantity: item.quantity,
+                    shipmentContentDescription: orderItem.itemDescription,
+                    userLogin: parameters.userLogin
+                ])
+                if (!ServiceUtil.isError(itemResult)) {
+                    try {
+                        delegator.makeValue("OrderShipment", [
+                            orderId: item.orderId,
+                            orderItemSeqId: item.orderItemSeqId,
+                            shipGroupSeqId: shipGroupSeqId,
+                            shipmentId: shipmentId,
+                            shipmentItemSeqId: itemSeqId,
+                            quantity: item.quantity
+                        ]).create()
+                    } catch (Exception ignored) {}
+                }
             }
         }
-        // Create OrderShipment to link the order to this shipment
-        if (bin.primaryOrderId) {
-            try {
-                delegator.makeValue("OrderShipment", [
-                    orderId: bin.primaryOrderId,
-                    orderItemSeqId: "_NA_",
-                    shipGroupSeqId: bin.primaryShipGroupSeqId ?: "00001",
-                    shipmentId: shipmentId,
-                    shipmentItemSeqId: "_NA_",
-                    quantity: BigDecimal.ONE
-                ]).create()
-            } catch (Exception ignored) {}
-        }
+
+        try {
+            delegator.makeValue("OrderShipment", [
+                orderId: primaryOrderId,
+                orderItemSeqId: "_NA_",
+                shipGroupSeqId: shipGroupSeqId,
+                shipmentId: shipmentId,
+                shipmentItemSeqId: "_NA_",
+                quantity: BigDecimal.ONE
+            ]).create()
+        } catch (Exception ignored) {}
+
+        shipments << [
+            orderId: primaryOrderId,
+            shipGroupSeqId: shipGroupSeqId,
+            shipmentId: shipmentId,
+            reused: false
+        ]
     }
 
     // Advance picklist to PICKED
     updatePicklistWorkflowStatus(picklistId, "PICKLIST_PICKED")
 
     Map result = ServiceUtil.returnSuccess()
-    result.shipmentId = shipmentId
+    result.shipments = shipments
+    result.shipmentIds = shipments.collect { it.shipmentId }.findAll { it }
+    result.shipmentId = result.shipmentIds ? result.shipmentIds[0] : null
     return result
 }
 
@@ -1350,6 +1456,19 @@ def getPicklistOrdersByOrder() {
     List list = EntityQuery.use(delegator).from("PicklistBin").where("primaryOrderId", orderId).queryList() ?: []
     Map result = ServiceUtil.returnSuccess()
     result.resultList = list.collect { it.getAllFields() }
+    return result
+}
+
+def getPicklistByBin() {
+    String picklistBinId = parameters.picklistBinId
+    def bin = EntityQuery.use(delegator).from("PicklistBin").where("picklistBinId", picklistBinId).queryOne()
+    Map result = ServiceUtil.returnSuccess()
+    if (!bin) {
+        result.picklistBin = null
+        return result
+    }
+    result.picklistId = bin.picklistId
+    result.picklistBin = bin.getAllFields()
     return result
 }
 

@@ -146,13 +146,14 @@ under the License.
     <service name="createCustomProduct" engine="groovy"
              location="component://common-api/groovyScripts/ProductServices.groovy"
              invoke="createCustomProduct" auth="true">
-        <description>Creates a product.</description>
+        <description>Creates a product. Honors a caller-supplied productId (e.g. CSV imports);
+            internalName falls back to productName/productId inside the implementation.</description>
         <attribute name="productTypeId" type="String" mode="IN" optional="false"/>
-        <attribute name="internalName" type="String" mode="IN" optional="false"/>
+        <attribute name="internalName" type="String" mode="IN" optional="true"/>
         <attribute name="productName" type="String" mode="IN" optional="true"/>
         <attribute name="description" type="String" mode="IN" optional="true"/>
         <attribute name="price" type="String" mode="IN" optional="true"/>
-        <attribute name="productId" type="String" mode="OUT" optional="true"/>
+        <attribute name="productId" type="String" mode="INOUT" optional="true"/>
     </service>
 
     <service name="updateCustomProduct" engine="groovy"
@@ -415,6 +416,66 @@ under the License.
         <attribute name="resultList" type="List" mode="OUT" optional="true"/>
     </service>
 
+    <service name="getErpRoles" engine="groovy"
+             location="component://common-api/groovyScripts/UserServices.groovy"
+             invoke="getErpRoles" auth="true">
+        <description>Returns curated ERP access groups for user-friendly assignment.</description>
+        <permission-service service-name="securityPermissionCheck" main-action="VIEW"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getErpAccessGroups" engine="groovy"
+             location="component://common-api/groovyScripts/UserServices.groovy"
+             invoke="getErpAccessGroups" auth="true">
+        <description>Returns curated ERP access groups for user-friendly assignment.</description>
+        <permission-service service-name="securityPermissionCheck" main-action="VIEW"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getUserErpRoles" engine="groovy"
+             location="component://common-api/groovyScripts/UserServices.groovy"
+             invoke="getUserErpRoles" auth="true">
+        <description>Returns the curated ERP access groups currently assigned to a user.</description>
+        <permission-service service-name="securityPermissionCheck" main-action="VIEW"/>
+        <attribute name="targetUserLoginId" type="String" mode="IN" optional="false"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+        <attribute name="roleIds" type="List" mode="OUT" optional="true"/>
+        <attribute name="unmanagedGroupIds" type="List" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getUserErpAccessGroups" engine="groovy"
+             location="component://common-api/groovyScripts/UserServices.groovy"
+             invoke="getUserErpAccessGroups" auth="true">
+        <description>Returns the curated ERP access groups currently assigned to a user.</description>
+        <permission-service service-name="securityPermissionCheck" main-action="VIEW"/>
+        <attribute name="targetUserLoginId" type="String" mode="IN" optional="false"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+        <attribute name="roleIds" type="List" mode="OUT" optional="true"/>
+        <attribute name="unmanagedGroupIds" type="List" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="assignUserErpRoles" engine="groovy"
+             location="component://common-api/groovyScripts/UserServices.groovy"
+             invoke="assignUserErpRoles" auth="true">
+        <description>Replaces managed ERP access groups for a user while preserving unmanaged OFBiz security groups.</description>
+        <permission-service service-name="securityPermissionCheck" main-action="UPDATE"/>
+        <attribute name="targetUserLoginId" type="String" mode="IN" optional="false"/>
+        <attribute name="roleIds" type="List" mode="IN" optional="true"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+        <attribute name="unmanagedGroupIds" type="List" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="assignUserErpAccessGroups" engine="groovy"
+             location="component://common-api/groovyScripts/UserServices.groovy"
+             invoke="assignUserErpAccessGroups" auth="true">
+        <description>Replaces managed ERP access groups for a user while preserving unmanaged OFBiz security groups.</description>
+        <permission-service service-name="securityPermissionCheck" main-action="UPDATE"/>
+        <attribute name="targetUserLoginId" type="String" mode="IN" optional="false"/>
+        <attribute name="roleIds" type="List" mode="IN" optional="true"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+        <attribute name="unmanagedGroupIds" type="List" mode="OUT" optional="true"/>
+    </service>
+
     <service name="deleteUser" engine="groovy"
              location="component://common-api/groovyScripts/UserServices.groovy"
              invoke="deleteUser" auth="true">
@@ -482,7 +543,7 @@ under the License.
         <attribute name="description"            type="String" mode="IN" optional="true"/>
         <attribute name="longDescription"        type="String" mode="IN" optional="true"/>
         <attribute name="primaryParentCategoryId" type="String" mode="IN" optional="true"/>
-        <attribute name="productCategoryId"      type="String" mode="OUT" optional="true"/>
+        <attribute name="productCategoryId"      type="String" mode="INOUT" optional="true"/>
     </service>
 
     <service name="updateCategory" engine="groovy"
@@ -1382,6 +1443,75 @@ under the License.
         <attribute name="fileName"  type="String" mode="OUT" optional="true"/>
     </service>
 
+    <service name="listDataExchangeJobs" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="listDataExchangeJobs" auth="true">
+        <attribute name="page" type="String" mode="IN" optional="true"/>
+        <attribute name="size" type="String" mode="IN" optional="true"/>
+        <attribute name="jobType" type="String" mode="IN" optional="true"/>
+        <attribute name="items" type="List" mode="OUT" optional="true"/>
+        <attribute name="totalElements" type="Integer" mode="OUT" optional="true"/>
+        <attribute name="totalCount" type="Integer" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getDataExchangeTemplate" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="getDataExchangeTemplate" auth="true">
+        <attribute name="entityType" type="String" mode="IN" optional="false"/>
+        <attribute name="fileBytes" type="byte[]" mode="OUT" optional="true"/>
+        <attribute name="mimeType" type="String" mode="OUT" optional="true"/>
+        <attribute name="fileName" type="String" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="exportDataExchangeCsv" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="exportDataExchangeCsv" auth="true">
+        <attribute name="entityType" type="String" mode="IN" optional="false"/>
+        <attribute name="job" type="Map" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="validateDataExchangeCsv" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="validateDataExchangeCsv" auth="true">
+        <implements service="uploadFileInterface"/>
+        <attribute name="entityType" type="String" mode="IN" optional="false"/>
+        <attribute name="job" type="Map" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="importDataExchangeCsv" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="importDataExchangeCsv" auth="true">
+        <implements service="uploadFileInterface"/>
+        <attribute name="entityType" type="String" mode="IN" optional="false"/>
+        <attribute name="dryRun" type="String" mode="IN" optional="true"/>
+        <attribute name="job" type="Map" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="downloadDataExchangeJobResult" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="downloadDataExchangeJobResult" auth="true">
+        <attribute name="jobId" type="String" mode="IN" optional="false"/>
+        <attribute name="fileBytes" type="byte[]" mode="OUT" optional="true"/>
+        <attribute name="mimeType" type="String" mode="OUT" optional="true"/>
+        <attribute name="fileName" type="String" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="downloadDataExchangeJobErrors" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="downloadDataExchangeJobErrors" auth="true">
+        <attribute name="jobId" type="String" mode="IN" optional="false"/>
+        <attribute name="fileBytes" type="byte[]" mode="OUT" optional="true"/>
+        <attribute name="mimeType" type="String" mode="OUT" optional="true"/>
+        <attribute name="fileName" type="String" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="cancelDataExchangeJob" engine="groovy"
+             location="component://common-api/groovyScripts/DataExchangeServices.groovy"
+             invoke="cancelDataExchangeJob" auth="true">
+        <attribute name="jobId" type="String" mode="IN" optional="false"/>
+        <attribute name="job" type="Map" mode="OUT" optional="true"/>
+    </service>
+
     <service name="getMySecurityFeatures" engine="groovy"
              location="component://common-api/groovyScripts/UserServices.groovy"
              invoke="getMySecurityFeatures" auth="true">
@@ -1452,6 +1582,11 @@ under the License.
         <attribute name="internalName" type="String" mode="OUT" optional="true"/>
         <attribute name="bomTypeId"     type="String" mode="OUT" optional="true"/>
         <attribute name="bomTypeLabel" type="String" mode="OUT" optional="true"/>
+        <attribute name="revisionNumber" type="String" mode="OUT" optional="true"/>
+        <attribute name="revisionStatus" type="String" mode="OUT" optional="true"/>
+        <attribute name="revisionUpdatedAt" type="String" mode="OUT" optional="true"/>
+        <attribute name="revisionNote" type="String" mode="OUT" optional="true"/>
+        <attribute name="revisionHistoryCount" type="Integer" mode="OUT" optional="true"/>
         <attribute name="components"   type="List"   mode="OUT" optional="true"/>
         <attribute name="documents"    type="List"   mode="OUT" optional="true"/>
     </service>
@@ -1483,6 +1618,8 @@ under the License.
         <attribute name="sequenceNum"        type="String"     mode="IN" optional="true"/>
         <attribute name="scrapFactor"        type="BigDecimal" mode="IN" optional="true"/>
         <attribute name="instruction"        type="String"     mode="IN" optional="true"/>
+        <attribute name="reason"             type="String"     mode="IN" optional="true"/>
+        <attribute name="revisionNote"       type="String"     mode="IN" optional="true"/>
         <attribute name="id"                 type="Integer"    mode="OUT" optional="true"/>
     </service>
 
@@ -1500,6 +1637,8 @@ under the License.
         <attribute name="sequenceNum" type="String" mode="IN" optional="true"/>
         <attribute name="scrapFactor" type="BigDecimal" mode="IN" optional="true"/>
         <attribute name="instruction" type="String" mode="IN" optional="true"/>
+        <attribute name="reason" type="String" mode="IN" optional="true"/>
+        <attribute name="revisionNote" type="String" mode="IN" optional="true"/>
         <attribute name="id"       type="Integer"    mode="OUT" optional="true"/>
     </service>
 
@@ -1508,6 +1647,8 @@ under the License.
              invoke="expireProductAssoc" auth="true">
         <description>Expires product association link.</description>
         <attribute name="assocId" type="String" mode="IN" optional="false"/>
+        <attribute name="reason" type="String" mode="IN" optional="true"/>
+        <attribute name="revisionNote" type="String" mode="IN" optional="true"/>
     </service>
 
     <service name="getRoutings" engine="groovy"
@@ -2053,6 +2194,27 @@ under the License.
         <attribute name="resultList" type="List" mode="OUT" optional="true"/>
     </service>
 
+    <service name="listExchangeRates" engine="groovy"
+             location="component://common-api/groovyScripts/FinanceServices.groovy"
+             invoke="listExchangeRates" auth="true">
+        <description>Lists dated currency exchange rates (UomConversionDated), newest first.</description>
+        <attribute name="uomId" type="String" mode="IN" optional="true"/>
+        <attribute name="uomIdTo" type="String" mode="IN" optional="true"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="createExchangeRate" engine="groovy"
+             location="component://common-api/groovyScripts/FinanceServices.groovy"
+             invoke="createExchangeRate" auth="true">
+        <description>Creates a dated currency exchange rate, closing the previous open rate for the
+            pair; by default also maintains the reverse direction (1/factor).</description>
+        <attribute name="uomId" type="String" mode="INOUT" optional="false"/>
+        <attribute name="uomIdTo" type="String" mode="INOUT" optional="false"/>
+        <attribute name="conversionFactor" type="BigDecimal" mode="IN" optional="false"/>
+        <attribute name="fromDate" type="Timestamp" mode="IN" optional="true"/>
+        <attribute name="withReverse" type="String" mode="IN" optional="true"/>
+    </service>
+
     <service name="createCustomGlAccount" engine="groovy"
              location="component://common-api/groovyScripts/FinanceServices.groovy"
              invoke="createGlAccount" auth="true">
@@ -2454,6 +2616,15 @@ under the License.
         <attribute name="resultList" type="List"   mode="OUT" optional="true"/>
     </service>
 
+    <service name="getPicklistByBin" engine="groovy"
+             location="component://common-api/groovyScripts/WarehouseServices.groovy"
+             invoke="getPicklistByBin" auth="true">
+        <description>Returns picklist lookup information for a picklist bin.</description>
+        <attribute name="picklistBinId" type="String" mode="IN"  optional="false"/>
+        <attribute name="picklistId"    type="String" mode="OUT" optional="true"/>
+        <attribute name="picklistBin"   type="Map"    mode="OUT" optional="true"/>
+    </service>
+
     <service name="assignPicker" engine="groovy"
              location="component://common-api/groovyScripts/WarehouseServices.groovy"
              invoke="assignPicker" auth="true">
@@ -2475,6 +2646,8 @@ under the License.
         <description>Creates a sales shipment from a picked picklist and advances the picklist to COMPLETE.</description>
         <attribute name="picklistId"  type="String" mode="IN"  optional="false"/>
         <attribute name="shipmentId"  type="String" mode="OUT" optional="true"/>
+        <attribute name="shipmentIds" type="List"   mode="OUT" optional="true"/>
+        <attribute name="shipments"   type="List"   mode="OUT" optional="true"/>
     </service>
 
     <service name="getPartyRoleSummaries" engine="groovy"
@@ -3287,6 +3460,7 @@ under the License.
         <attribute name="sequenceNum" type="String" mode="IN" optional="true"/>
         <attribute name="scrapFactor" type="String" mode="IN" optional="true"/>
         <attribute name="instruction" type="String" mode="IN" optional="true"/>
+        <attribute name="reason" type="String" mode="IN" optional="true"/>
     </service>
 
     <service name="getProductShippingConfig" engine="groovy"
@@ -3575,6 +3749,9 @@ under the License.
              invoke="getProductsAutocomplete" auth="true">
         <attribute name="query" type="String" mode="IN" optional="true"/>
         <attribute name="limit" type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="supplierPartyId" type="String" mode="IN" optional="true"/>
+        <attribute name="partyId" type="String" mode="IN" optional="true"/>
         <attribute name="documentList" type="List" mode="OUT" optional="true"/>
     </service>
 
@@ -3706,9 +3883,122 @@ under the License.
         <attribute name="sequenceNum" type="String" mode="IN" optional="true"/>
         <attribute name="scrapFactor" type="String" mode="IN" optional="true"/>
         <attribute name="instruction" type="String" mode="IN" optional="true"/>
+        <attribute name="reason" type="String" mode="IN" optional="true"/>
     </service>
 
     <!-- Shared party maintenance used by customer and supplier screens. -->
+    <service name="getPartyPaymentMethods" engine="groovy"
+             location="component://common-api/groovyScripts/PartyPaymentServices.groovy"
+             invoke="getPartyPaymentMethods" auth="true">
+        <description>Lists a party's active payment methods (credit cards, EFT accounts) with billing addresses.</description>
+        <attribute name="partyId" type="String" mode="IN" optional="false"/>
+        <attribute name="resultList" type="List" mode="OUT" optional="true"/>
+    </service>
+    <service name="createPartyCreditCard" engine="groovy"
+             location="component://common-api/groovyScripts/PartyPaymentServices.groovy"
+             invoke="createPartyCreditCard" auth="true">
+        <description>Creates a credit card payment method; accepts an existing postalAddressId or inline billing address fields.</description>
+        <attribute name="partyId" type="String" mode="IN" optional="false"/>
+        <attribute name="cardType" type="String" mode="IN" optional="false"/>
+        <attribute name="cardNumber" type="String" mode="IN" optional="false"/>
+        <attribute name="expireDate" type="String" mode="IN" optional="false"/>
+        <attribute name="firstNameOnCard" type="String" mode="IN" optional="true"/>
+        <attribute name="lastNameOnCard" type="String" mode="IN" optional="true"/>
+        <attribute name="firstNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="lastNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="description" type="String" mode="IN" optional="true"/>
+        <attribute name="postalAddressId" type="String" mode="IN" optional="true"/>
+        <attribute name="toName" type="String" mode="IN" optional="true"/>
+        <attribute name="address1" type="String" mode="IN" optional="true"/>
+        <attribute name="address2" type="String" mode="IN" optional="true"/>
+        <attribute name="city" type="String" mode="IN" optional="true"/>
+        <attribute name="postalCode" type="String" mode="IN" optional="true"/>
+        <attribute name="countryGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="stateProvinceGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="roleTypeId" type="String" mode="IN" optional="true"/>
+        <attribute name="paymentMethodId" type="String" mode="OUT" optional="true"/>
+    </service>
+    <service name="updatePartyCreditCard" engine="groovy"
+             location="component://common-api/groovyScripts/PartyPaymentServices.groovy"
+             invoke="updatePartyCreditCard" auth="true">
+        <description>Updates a credit card payment method.</description>
+        <attribute name="paymentMethodId" type="String" mode="INOUT" optional="false"/>
+        <attribute name="partyId" type="String" mode="IN" optional="true"/>
+        <attribute name="cardType" type="String" mode="IN" optional="true"/>
+        <attribute name="cardNumber" type="String" mode="IN" optional="true"/>
+        <attribute name="expireDate" type="String" mode="IN" optional="true"/>
+        <attribute name="firstNameOnCard" type="String" mode="IN" optional="true"/>
+        <attribute name="lastNameOnCard" type="String" mode="IN" optional="true"/>
+        <attribute name="firstNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="lastNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="description" type="String" mode="IN" optional="true"/>
+        <attribute name="postalAddressId" type="String" mode="IN" optional="true"/>
+        <attribute name="toName" type="String" mode="IN" optional="true"/>
+        <attribute name="address1" type="String" mode="IN" optional="true"/>
+        <attribute name="address2" type="String" mode="IN" optional="true"/>
+        <attribute name="city" type="String" mode="IN" optional="true"/>
+        <attribute name="postalCode" type="String" mode="IN" optional="true"/>
+        <attribute name="countryGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="stateProvinceGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="roleTypeId" type="String" mode="IN" optional="true"/>
+    </service>
+    <service name="createPartyEftAccount" engine="groovy"
+             location="component://common-api/groovyScripts/PartyPaymentServices.groovy"
+             invoke="createPartyEftAccount" auth="true">
+        <description>Creates a bank (EFT) account payment method; accepts an existing postalAddressId or inline billing address fields.</description>
+        <attribute name="partyId" type="String" mode="IN" optional="false"/>
+        <attribute name="bankName" type="String" mode="IN" optional="false"/>
+        <attribute name="routingNumber" type="String" mode="IN" optional="false"/>
+        <attribute name="accountNumber" type="String" mode="IN" optional="false"/>
+        <attribute name="accountType" type="String" mode="IN" optional="true"/>
+        <attribute name="nameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="firstNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="lastNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="companyNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="description" type="String" mode="IN" optional="true"/>
+        <attribute name="postalAddressId" type="String" mode="IN" optional="true"/>
+        <attribute name="toName" type="String" mode="IN" optional="true"/>
+        <attribute name="address1" type="String" mode="IN" optional="true"/>
+        <attribute name="address2" type="String" mode="IN" optional="true"/>
+        <attribute name="city" type="String" mode="IN" optional="true"/>
+        <attribute name="postalCode" type="String" mode="IN" optional="true"/>
+        <attribute name="countryGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="stateProvinceGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="roleTypeId" type="String" mode="IN" optional="true"/>
+        <attribute name="paymentMethodId" type="String" mode="OUT" optional="true"/>
+    </service>
+    <service name="updatePartyEftAccount" engine="groovy"
+             location="component://common-api/groovyScripts/PartyPaymentServices.groovy"
+             invoke="updatePartyEftAccount" auth="true">
+        <description>Updates a bank (EFT) account payment method.</description>
+        <attribute name="paymentMethodId" type="String" mode="INOUT" optional="false"/>
+        <attribute name="partyId" type="String" mode="IN" optional="true"/>
+        <attribute name="bankName" type="String" mode="IN" optional="true"/>
+        <attribute name="routingNumber" type="String" mode="IN" optional="true"/>
+        <attribute name="accountNumber" type="String" mode="IN" optional="true"/>
+        <attribute name="accountType" type="String" mode="IN" optional="true"/>
+        <attribute name="nameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="firstNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="lastNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="companyNameOnAccount" type="String" mode="IN" optional="true"/>
+        <attribute name="description" type="String" mode="IN" optional="true"/>
+        <attribute name="postalAddressId" type="String" mode="IN" optional="true"/>
+        <attribute name="toName" type="String" mode="IN" optional="true"/>
+        <attribute name="address1" type="String" mode="IN" optional="true"/>
+        <attribute name="address2" type="String" mode="IN" optional="true"/>
+        <attribute name="city" type="String" mode="IN" optional="true"/>
+        <attribute name="postalCode" type="String" mode="IN" optional="true"/>
+        <attribute name="countryGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="stateProvinceGeoId" type="String" mode="IN" optional="true"/>
+        <attribute name="roleTypeId" type="String" mode="IN" optional="true"/>
+    </service>
+    <service name="deletePartyPaymentMethod" engine="groovy"
+             location="component://common-api/groovyScripts/PartyPaymentServices.groovy"
+             invoke="deletePartyPaymentMethod" auth="true">
+        <description>Expires a party payment method (payment history is preserved).</description>
+        <attribute name="partyId" type="String" mode="IN" optional="true"/>
+        <attribute name="paymentMethodId" type="String" mode="IN" optional="false"/>
+    </service>
     <service name="createCommonPartyEmail" engine="groovy"
              location="component://common-api/groovyScripts/PartyServices.groovy" invoke="createPartyEmail" auth="true">
         <attribute name="partyId" type="String" mode="IN" optional="false"/>
@@ -4071,6 +4361,107 @@ under the License.
         <attribute name="receipts" type="List"   mode="OUT" optional="true"/>
     </service>
 
+    <!-- REPORT SERVICES -->
+
+    <service name="getReportSalesOverview" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportSalesOverview">
+        <description>Sales KPI overview for the reports dashboard</description>
+        <attribute name="datePreset" type="String" mode="IN" optional="true"/>
+        <attribute name="fromDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="overview"   type="Object" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportSalesTrend" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportSalesTrend">
+        <description>Daily sales trend for the reports dashboard</description>
+        <attribute name="datePreset" type="String" mode="IN" optional="true"/>
+        <attribute name="fromDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="items"      type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportTopProducts" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportTopProducts">
+        <description>Top products by sales revenue</description>
+        <attribute name="datePreset" type="String" mode="IN" optional="true"/>
+        <attribute name="fromDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="limit"      type="String" mode="IN" optional="true"/>
+        <attribute name="items"      type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportSupplierRisk" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportSupplierRisk">
+        <description>Supplier open PO and late PO risk signals</description>
+        <attribute name="datePreset" type="String" mode="IN" optional="true"/>
+        <attribute name="fromDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="limit"      type="String" mode="IN" optional="true"/>
+        <attribute name="items"      type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportInventoryOverview" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportInventoryOverview">
+        <description>Inventory KPI overview for the reports dashboard</description>
+        <attribute name="datePreset" type="String" mode="IN" optional="true"/>
+        <attribute name="fromDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="overview"   type="Object" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportLowStockByFacility" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportLowStockByFacility">
+        <description>Low stock products grouped by facility</description>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="limit"      type="String" mode="IN" optional="true"/>
+        <attribute name="items"      type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportSupplierReturnSignals" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportSupplierReturnSignals">
+        <description>Supplier return quantity and count signals</description>
+        <attribute name="datePreset" type="String" mode="IN" optional="true"/>
+        <attribute name="fromDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="facilityId" type="String" mode="IN" optional="true"/>
+        <attribute name="limit"      type="String" mode="IN" optional="true"/>
+        <attribute name="items"      type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportCashflowForecast" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportCashflowForecast">
+        <description>Cashflow forecast from open invoice due dates</description>
+        <attribute name="fromDate" type="String" mode="IN" optional="true"/>
+        <attribute name="thruDate" type="String" mode="IN" optional="true"/>
+        <attribute name="summary"  type="Object" mode="OUT" optional="true"/>
+        <attribute name="buckets"  type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportVendorPerformance" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportVendorPerformance">
+        <description>Vendor performance scorecard from POs, receipts, returns, and invoices</description>
+        <attribute name="fromDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="thruDate"     type="String" mode="IN" optional="true"/>
+        <attribute name="limit"        type="String" mode="IN" optional="true"/>
+        <attribute name="items"        type="List"   mode="OUT" optional="true"/>
+        <attribute name="totalCount"   type="Long"   mode="OUT" optional="true"/>
+        <attribute name="averageScore" type="BigDecimal" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getReportTrialBalance" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/ReportServices.groovy" invoke="getReportTrialBalance">
+        <description>Trial balance from posted accounting transaction entries</description>
+        <attribute name="fromDate" type="String" mode="IN" optional="true"/>
+        <attribute name="toDate"   type="String" mode="IN" optional="true"/>
+        <attribute name="items"    type="List"   mode="OUT" optional="true"/>
+    </service>
+
     <!-- ── Email template settings / notification admin ── -->
 
     <service name="getEmailTemplateSettings" engine="groovy" export="true" auth="true"
@@ -4148,6 +4539,74 @@ under the License.
         <description>List recent email communication events</description>
         <attribute name="limit"  type="String" mode="IN"  optional="true"/>
         <attribute name="events" type="List"   mode="OUT" optional="true"/>
+    </service>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════
+         Support Ticket Services  (CustRequest entity)
+         ═══════════════════════════════════════════════════════════════════════ -->
+
+    <service name="createSupportTicket" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="createSupportTicket">
+        <description>Create a new support ticket (CustRequest)</description>
+        <attribute name="subject"            type="String" mode="IN"  optional="false"/>
+        <attribute name="description"        type="String" mode="IN"  optional="false"/>
+        <attribute name="custRequestTypeId"  type="String" mode="IN"  optional="true"/>
+        <attribute name="priority"           type="String" mode="IN"  optional="true"/>
+        <attribute name="ticket"             type="Map"    mode="OUT" optional="true"/>
+    </service>
+
+    <service name="listMySupportTickets" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="listMySupportTickets">
+        <description>List support tickets created by the current user (paged)</description>
+        <attribute name="page"    type="String" mode="IN"  optional="true"/>
+        <attribute name="size"    type="String" mode="IN"  optional="true"/>
+        <attribute name="content"       type="List"   mode="OUT" optional="true"/>
+        <attribute name="totalElements" type="Long"   mode="OUT" optional="true"/>
+        <attribute name="totalPages"    type="Integer" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="listAllSupportTickets" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="listAllSupportTickets">
+        <description>List all support tickets with optional filters (admin)</description>
+        <attribute name="page"             type="String" mode="IN"  optional="true"/>
+        <attribute name="size"             type="String" mode="IN"  optional="true"/>
+        <attribute name="statusId"         type="String" mode="IN"  optional="true"/>
+        <attribute name="typeId"           type="String" mode="IN"  optional="true"/>
+        <attribute name="content"          type="List"   mode="OUT" optional="true"/>
+        <attribute name="totalElements"    type="Long"   mode="OUT" optional="true"/>
+        <attribute name="totalPages"       type="Integer" mode="OUT" optional="true"/>
+    </service>
+
+    <service name="getSupportTicket" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="getSupportTicket">
+        <description>Get a single support ticket by custRequestId</description>
+        <attribute name="custRequestId" type="String" mode="IN"  optional="false"/>
+        <attribute name="ticket"        type="Map"    mode="OUT" optional="true"/>
+    </service>
+
+    <service name="updateSupportTicketStatus" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="updateSupportTicketStatus">
+        <description>Update the status of a support ticket</description>
+        <attribute name="custRequestId"  type="String" mode="IN"  optional="false"/>
+        <attribute name="statusId"       type="String" mode="IN"  optional="false"/>
+        <attribute name="resolutionNote" type="String" mode="IN"  optional="true"/>
+        <attribute name="ticket"         type="Map"    mode="OUT" optional="true"/>
+    </service>
+
+    <service name="assignSupportTicket" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="assignSupportTicket">
+        <description>Assign a support ticket to a user</description>
+        <attribute name="custRequestId"    type="String" mode="IN"  optional="false"/>
+        <attribute name="assigneeLoginId"  type="String" mode="IN"  optional="false"/>
+        <attribute name="ticket"           type="Map"    mode="OUT" optional="true"/>
+    </service>
+
+    <service name="addSupportTicketComment" engine="groovy" export="true" auth="true"
+             location="component://common-api/groovyScripts/SupportServices.groovy" invoke="addSupportTicketComment">
+        <description>Add a note/comment to a support ticket</description>
+        <attribute name="custRequestId" type="String" mode="IN"  optional="false"/>
+        <attribute name="commentText"   type="String" mode="IN"  optional="false"/>
+        <attribute name="ticket"        type="Map"    mode="OUT" optional="true"/>
     </service>
 
 </services>

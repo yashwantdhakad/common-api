@@ -115,14 +115,11 @@ def getUser() {
         .filterByDate()
         .queryList()
     Set<String> groupIds = securityGroupApplications.collect { it.groupId as String }.findAll { it } as Set
-    Map<String, GenericValue> groupById = groupIds
-        ? EntityQuery.use(delegator).from("SecurityGroup").where(EntityCondition.makeCondition("groupId", EntityOperator.IN, groupIds)).queryList()
-            .collectEntries { [(it.groupId as String): it] }
-        : [:]
-    List roles = groupIds.collect { String groupId ->
-        GenericValue group = groupById[groupId]
-        [groupId: groupId, groupName: group?.groupName ?: groupId, description: group?.description]
-    }.sort { a, b -> (a.groupId as String) <=> (b.groupId as String) }
+    Set<String> managedGroupIds = erpManagedGroupIds()
+    List roles = erpRoleDefinitions()
+        .findAll { groupIds.contains(it.groupId as String) }
+        .collect { [groupId: it.groupId, groupName: it.groupName, description: it.description, module: it.module, level: it.level] }
+        .sort { a, b -> (a.groupId as String) <=> (b.groupId as String) }
 
     List permissionRows = groupIds
         ? EntityQuery.use(delegator).from("SecurityGroupPermission")
@@ -151,6 +148,7 @@ def getUser() {
             requirePasswordChange: "Y".equalsIgnoreCase(ul.requirePasswordChange as String)
         ],
         roles: roles,
+        technicalGroupIds: groupIds.findAll { !managedGroupIds.contains(it) }.sort(),
         permissions: permissions
     ]
 
@@ -194,7 +192,7 @@ def createUser() {
         return userLoginResult
     }
 
-    List<String> requestedGroups = normalizeStringList(parameters.roleIds)
+    List<String> requestedGroups = expandErpRoleIds(normalizeStringList(parameters.roleIds))
     if (parameters.securityGroupId) {
         requestedGroups.add(normalizeText(parameters.securityGroupId))
     }
@@ -262,7 +260,7 @@ def updateUser() {
     }
 
     if (parameters.roleIds != null) {
-        Map roleResult = synchronizeSecurityGroups(userLoginId, normalizeStringList(parameters.roleIds))
+        Map roleResult = synchronizeErpSecurityGroups(userLoginId, normalizeStringList(parameters.roleIds))
         if (ServiceUtil.isError(roleResult)) return roleResult
     }
 
@@ -311,6 +309,63 @@ def getSecurityGroupPermissions() {
     Map result = ServiceUtil.returnSuccess()
     result.resultList = resultList
     return result
+}
+
+def getErpRoles() {
+    List resultList = erpRoleDefinitions().collect { role ->
+        [
+            groupId: role.groupId,
+            groupName: role.groupName,
+            description: role.description,
+            module: role.module,
+            level: role.level,
+            sortOrder: role.sortOrder
+        ]
+    }.sort { a, b -> (a.sortOrder as Integer) <=> (b.sortOrder as Integer) }
+    Map result = ServiceUtil.returnSuccess()
+    result.resultList = resultList
+    return result
+}
+
+def getErpAccessGroups() {
+    return getErpRoles()
+}
+
+def getUserErpRoles() {
+    String targetUserLoginId = normalizeText(parameters.targetUserLoginId)
+    if (!targetUserLoginId) {
+        return ServiceUtil.returnError("Missing targetUserLoginId")
+    }
+    Set managedGroupIds = erpManagedGroupIds()
+    List memberships = EntityQuery.use(delegator).from("UserLoginSecurityGroup")
+        .where("userLoginId", targetUserLoginId).filterByDate().queryList() ?: []
+    Set activeGroupIds = memberships.collect { it.groupId as String } as Set
+    List resultList = erpRoleDefinitions()
+        .findAll { activeGroupIds.contains(it.groupId as String) }
+        .collect { [groupId: it.groupId, groupName: it.groupName, description: it.description, module: it.module, level: it.level] }
+    Map result = ServiceUtil.returnSuccess()
+    result.resultList = resultList
+    result.roleIds = resultList.collect { it.groupId }
+    result.unmanagedGroupIds = activeGroupIds.findAll { !managedGroupIds.contains(it) }.sort()
+    return result
+}
+
+def getUserErpAccessGroups() {
+    return getUserErpRoles()
+}
+
+def assignUserErpRoles() {
+    String targetUserLoginId = normalizeText(parameters.targetUserLoginId)
+    if (!targetUserLoginId) {
+        return ServiceUtil.returnError("Missing targetUserLoginId")
+    }
+    Map syncResult = synchronizeErpSecurityGroups(targetUserLoginId, normalizeStringList(parameters.roleIds))
+    if (ServiceUtil.isError(syncResult)) return syncResult
+    return getUserErpRoles()
+}
+
+def assignUserErpAccessGroups() {
+    return assignUserErpRoles()
 }
 
 def checkUserLoginAvailability() {
@@ -411,6 +466,81 @@ private Map synchronizeSecurityGroups(String userLoginId, List<String> requested
         if (ServiceUtil.isError(expireResult)) return expireResult
     }
     return ServiceUtil.returnSuccess()
+}
+
+private Map synchronizeErpSecurityGroups(String userLoginId, List<String> requestedRoleIds) {
+    Set<String> managedGroupIds = erpManagedGroupIds()
+    Set<String> requestedIds = expandErpRoleIds(requestedRoleIds) as Set
+    Set<String> invalidIds = requestedIds.findAll { !managedGroupIds.contains(it) } as Set
+    if (!invalidIds.isEmpty()) {
+        return ServiceUtil.returnError("Unsupported ERP access group(s): " + invalidIds.sort().join(", "))
+    }
+
+    List<GenericValue> current = EntityQuery.use(delegator).from("UserLoginSecurityGroup")
+        .where("userLoginId", userLoginId).filterByDate().queryList() ?: []
+    Set<String> currentManagedIds = current
+        .collect { it.groupId as String }
+        .findAll { managedGroupIds.contains(it) } as Set
+
+    for (String groupId : requestedIds - currentManagedIds) {
+        GenericValue group = EntityQuery.use(delegator).from("SecurityGroup").where("groupId", groupId).queryOne()
+        if (!group) return ServiceUtil.returnError("Security group not found: " + groupId)
+        Map addResult = dispatcher.runSync("addUserLoginToSecurityGroup", [
+            userLoginId: userLoginId, groupId: groupId, fromDate: new Timestamp(System.currentTimeMillis()),
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(addResult)) return addResult
+    }
+
+    for (GenericValue application : current.findAll { managedGroupIds.contains(it.groupId as String) && !requestedIds.contains(it.groupId as String) }) {
+        Map expireResult = dispatcher.runSync("expireUserLoginSecurityGroup", [
+            userLoginId: application.userLoginId, groupId: application.groupId, fromDate: application.fromDate,
+            userLogin: parameters.userLogin
+        ])
+        if (ServiceUtil.isError(expireResult)) return expireResult
+    }
+    return ServiceUtil.returnSuccess()
+}
+
+private List<String> expandErpRoleIds(List<String> requestedRoleIds) {
+    return requestedRoleIds.findAll { it }.unique()
+}
+
+private Set<String> erpManagedGroupIds() {
+    return erpRoleDefinitions().collect { it.groupId as String } as Set
+}
+
+private List<Map> erpRoleDefinitions() {
+    return [
+        [groupId: "APP_SUPER_ADMIN", groupName: "Super Admin", module: "ALL", level: "ADMIN", sortOrder: 10,
+         description: "Full access to all ERP modules, administration, approvals, and setup."],
+        [groupId: "ERP_WMS_VIEW", groupName: "WMS Viewer", module: "WMS", level: "VIEW", sortOrder: 110,
+         description: "View facilities, inventory, lots, picklists, shipments, cycle counts, replenishment, and requirements."],
+        [groupId: "ERP_WMS_OPS", groupName: "WMS Operator", module: "WMS", level: "OPERATE", sortOrder: 120,
+         description: "Perform warehouse receiving, pick, pack, ship, inventory movement, lots, and count operations."],
+        [groupId: "ERP_WMS_ADMIN", groupName: "WMS Admin", module: "WMS", level: "ADMIN", sortOrder: 130,
+         description: "Administer warehouse setup and approve controlled warehouse operations."],
+        [groupId: "ERP_ORDER_VIEW", groupName: "Order Viewer", module: "ORDER", level: "VIEW", sortOrder: 210,
+         description: "View customers, suppliers, sales orders, purchase orders, quotes, transfers, and invoices."],
+        [groupId: "ERP_ORDER_OPS", groupName: "Order Operator", module: "ORDER", level: "OPERATE", sortOrder: 220,
+         description: "Create and update customers, suppliers, orders, quotes, purchase orders, and transfers."],
+        [groupId: "ERP_ORDER_ADMIN", groupName: "Order Admin", module: "ORDER", level: "ADMIN", sortOrder: 230,
+         description: "Approve and administer order, purchase, quote, transfer, and return workflows."],
+        [groupId: "ERP_ACCT_VIEW", groupName: "Accounting Viewer", module: "ACCT", level: "VIEW", sortOrder: 310,
+         description: "View invoices, payments, accounting reports, company accounting context, and balances."],
+        [groupId: "ERP_ACCT_OPS", groupName: "Accounting Operator", module: "ACCT", level: "OPERATE", sortOrder: 320,
+         description: "Create and update invoices, payments, accounting records, and financial report inputs."],
+        [groupId: "ERP_ACCT_ADMIN", groupName: "Accounting Admin", module: "ACCT", level: "ADMIN", sortOrder: 330,
+         description: "Approve and administer accounting, invoices, payments, ledgers, and financial controls."],
+        [groupId: "ERP_MFG_VIEW", groupName: "Manufacturing Viewer", module: "MFG", level: "VIEW", sortOrder: 410,
+         description: "View jobs, BOMs, routings, operations, and manufacturing status."],
+        [groupId: "ERP_MFG_OPS", groupName: "Manufacturing Operator", module: "MFG", level: "OPERATE", sortOrder: 420,
+         description: "Create and update jobs, BOMs, routings, operations, material issue, and production progress."],
+        [groupId: "ERP_MFG_ADMIN", groupName: "Manufacturing Admin", module: "MFG", level: "ADMIN", sortOrder: 430,
+         description: "Approve, close, and administer manufacturing jobs, BOMs, routings, and operations."],
+        [groupId: "ERP_SECURITY_ADMIN", groupName: "Security Admin", module: "SECURITY", level: "ADMIN", sortOrder: 510,
+         description: "Manage users, ERP access group assignments, and user security settings."]
+    ]
 }
 
 def getMyPreferences() {
@@ -588,4 +718,3 @@ def getMySecurityFeatures() {
     result.features = features
     return result
 }
-

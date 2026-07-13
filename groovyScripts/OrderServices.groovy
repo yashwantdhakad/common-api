@@ -563,7 +563,7 @@ def createOrder() {
     ensureOrderRole(orderId, customerPartyId, "PLACING_CUSTOMER")
     ensureOrderRole(orderId, customerPartyId, "BILL_TO_CUSTOMER")
     ensureOrderRole(orderId, vendorPartyId, "BILL_FROM_VENDOR")
-    ensurePartyAcctgPreference(orderTypeId.startsWith("PURCHASE") ? customerPartyId : vendorPartyId)
+    ensurePartyAcctgPreference(orderTypeId.startsWith("PURCHASE") ? customerPartyId : vendorPartyId, currencyUomId)
 
     Map shippingAddress = parameters.shippingAddress instanceof Map ? (Map) parameters.shippingAddress : [:]
     String shippingContactMechId = normalizeText(shippingAddress.contactMechId)
@@ -2866,7 +2866,9 @@ private String getFacilityName(String facilityId) {
 // The internal organization on an order (BILL_FROM_VENDOR on sales orders,
 // BILL_TO_CUSTOMER on purchase orders) must have a PartyAcctgPreference,
 // otherwise the stock createPaymentFromOrder ECA NPEs on order approval.
-private void ensurePartyAcctgPreference(String partyId) {
+// The base currency defaults to the order's currency: a mismatch forces a
+// UomConversionDated rate lookup in every payment/invoice creation.
+private void ensurePartyAcctgPreference(String partyId, String currencyUomId) {
     if (!partyId) {
         return
     }
@@ -2876,7 +2878,7 @@ private void ensurePartyAcctgPreference(String partyId) {
     if (!pref) {
         delegator.makeValue("PartyAcctgPreference", [
             partyId: partyId,
-            baseCurrencyUomId: "USD"
+            baseCurrencyUomId: currencyUomId ?: "USD"
         ]).create()
     }
 }

@@ -92,31 +92,266 @@ under the License.
     <PartyStatus partyId="admin" statusId="PARTY_ENABLED" statusDate="2001-01-01 12:00:00.0"/>
     <UserLogin userLoginId="admin" userFullName="THE ADMINISTRATOR" partyId="admin"/>
 
+    <!-- Curated ERP access groups shown by Angular. These keep OFBiz permissions native
+         while giving administrators a small business-friendly assignment list. -->
+    <SecurityGroup groupId="APP_SUPER_ADMIN" groupName="Super Admin" description="Full access to all ERP modules, approvals, and administration."/>
+    <SecurityGroup groupId="ERP_WMS_VIEW" groupName="WMS Viewer" description="View warehouse, inventory, picklist, shipment, lot, count, replenishment, and requirement screens."/>
+    <SecurityGroup groupId="ERP_WMS_OPS" groupName="WMS Operator" description="Perform warehouse receiving, pick, pack, ship, inventory movement, lot, and count operations."/>
+    <SecurityGroup groupId="ERP_WMS_ADMIN" groupName="WMS Admin" description="Administer warehouse setup and approve controlled warehouse operations."/>
+    <SecurityGroup groupId="ERP_ORDER_VIEW" groupName="Order Viewer" description="View customer, supplier, sales order, purchase order, quote, transfer, return, and invoice screens."/>
+    <SecurityGroup groupId="ERP_ORDER_OPS" groupName="Order Operator" description="Create and update customers, suppliers, orders, quotes, purchase orders, and transfers."/>
+    <SecurityGroup groupId="ERP_ORDER_ADMIN" groupName="Order Admin" description="Approve and administer order, purchase, quote, transfer, and return workflows."/>
+    <SecurityGroup groupId="ERP_ACCT_VIEW" groupName="Accounting Viewer" description="View invoices, payments, reports, balances, and accounting context."/>
+    <SecurityGroup groupId="ERP_ACCT_OPS" groupName="Accounting Operator" description="Create and update invoices, payments, accounting records, and report inputs."/>
+    <SecurityGroup groupId="ERP_ACCT_ADMIN" groupName="Accounting Admin" description="Approve and administer accounting, invoices, payments, ledgers, and financial controls."/>
+    <SecurityGroup groupId="ERP_MFG_VIEW" groupName="Manufacturing Viewer" description="View jobs, BOMs, routings, operations, and manufacturing status."/>
+    <SecurityGroup groupId="ERP_MFG_OPS" groupName="Manufacturing Operator" description="Create and update jobs, BOMs, routings, operations, material issue, and production progress."/>
+    <SecurityGroup groupId="ERP_MFG_ADMIN" groupName="Manufacturing Admin" description="Approve, close, and administer manufacturing jobs, BOMs, routings, and operations."/>
+    <SecurityGroup groupId="ERP_SECURITY_ADMIN" groupName="Security Admin" description="Manage users, ERP access group assignments, and user security settings."/>
+
+    <UserLoginSecurityGroup groupId="SUPER" userLoginId="admin" fromDate="2001-01-01 12:00:00.0"/>
+    <UserLoginSecurityGroup groupId="APP_SUPER_ADMIN" userLoginId="admin" fromDate="2001-01-01 12:00:00.0"/>
+
+    <!-- Angular route/menu permissions exposed by the security assignment screen. -->
+    <SecurityPermission permissionId="MENU_HOME_VIEW" description="View home, dashboard, company, and reports menus"/>
+    <SecurityPermission permissionId="MENU_CUSTOMERS_VIEW" description="View customers menu"/>
+    <SecurityPermission permissionId="MENU_CUSTOMERS_CREATE" description="Create customers"/>
+    <SecurityPermission permissionId="MENU_SUPPLIERS_VIEW" description="View suppliers menu"/>
+    <SecurityPermission permissionId="MENU_SUPPLIERS_CREATE" description="Create suppliers"/>
+    <SecurityPermission permissionId="MENU_USERS_VIEW" description="View users menu"/>
+    <SecurityPermission permissionId="MENU_USERS_CREATE" description="Create users"/>
+    <SecurityPermission permissionId="MENU_PRODUCTS_VIEW" description="View products menu"/>
+    <SecurityPermission permissionId="MENU_PRODUCTS_CREATE" description="Create products"/>
+    <SecurityPermission permissionId="MENU_FEATURES_VIEW" description="View product features menu"/>
+    <SecurityPermission permissionId="MENU_FEATURES_CREATE" description="Create product features"/>
+    <SecurityPermission permissionId="MENU_CATEGORIES_VIEW" description="View categories menu"/>
+    <SecurityPermission permissionId="MENU_CATEGORIES_CREATE" description="Create categories"/>
+    <SecurityPermission permissionId="MENU_ORDERS_VIEW" description="View sales orders menu"/>
+    <SecurityPermission permissionId="MENU_ORDERS_CREATE" description="Create sales orders"/>
+    <SecurityPermission permissionId="MENU_SALES_QUOTES_VIEW" description="View sales quotes menu"/>
+    <SecurityPermission permissionId="MENU_SALES_QUOTES_CREATE" description="Create sales quotes"/>
+    <SecurityPermission permissionId="MENU_PURCHASE_ORDERS_VIEW" description="View purchase orders menu"/>
+    <SecurityPermission permissionId="MENU_PURCHASE_ORDERS_CREATE" description="Create purchase orders"/>
+    <SecurityPermission permissionId="MENU_TRANSFER_ORDERS_VIEW" description="View transfer orders menu"/>
+    <SecurityPermission permissionId="MENU_TRANSFER_ORDERS_CREATE" description="Create transfer orders"/>
+    <SecurityPermission permissionId="MENU_SHIPMENTS_VIEW" description="View shipments menu"/>
+    <SecurityPermission permissionId="MENU_SHIPMENTS_CREATE" description="Create shipments"/>
+    <SecurityPermission permissionId="MENU_INVOICES_VIEW" description="View invoices menu"/>
+    <SecurityPermission permissionId="MENU_ASSETS_VIEW" description="View inventory assets menu"/>
+    <SecurityPermission permissionId="MENU_ASSETS_CREATE" description="Create inventory assets"/>
+    <SecurityPermission permissionId="MENU_FACILITIES_VIEW" description="View facilities menu"/>
+    <SecurityPermission permissionId="MENU_FACILITIES_CREATE" description="Create facilities"/>
+    <SecurityPermission permissionId="MENU_JOBS_VIEW" description="View manufacturing jobs menu"/>
+    <SecurityPermission permissionId="MENU_JOBS_CREATE" description="Create manufacturing jobs"/>
+    <SecurityPermission permissionId="MENU_BOMS_VIEW" description="View bills of material menu"/>
+    <SecurityPermission permissionId="MENU_BOMS_CREATE" description="Create bills of material"/>
+    <SecurityPermission permissionId="MENU_ROUTINGS_VIEW" description="View routings menu"/>
+    <SecurityPermission permissionId="MENU_ROUTINGS_CREATE" description="Create routings"/>
+    <SecurityPermission permissionId="MENU_OPERATIONS_VIEW" description="View operations menu"/>
+    <SecurityPermission permissionId="MENU_OPERATIONS_CREATE" description="Create operations"/>
+    <SecurityPermission permissionId="MENU_LOTS_VIEW" description="View lots menu"/>
+    <SecurityPermission permissionId="MENU_LOTS_CREATE" description="Create lots"/>
+    <SecurityPermission permissionId="MENU_PICKLISTS_VIEW" description="View picklists menu"/>
+    <SecurityPermission permissionId="MENU_PICKLISTS_CREATE" description="Create picklists"/>
+    <SecurityPermission permissionId="MENU_CYCLE_COUNT_VIEW" description="View cycle counts menu"/>
+    <SecurityPermission permissionId="MENU_REPLENISHMENT_VIEW" description="View replenishment menu"/>
+    <SecurityPermission permissionId="MENU_REQUIREMENTS_VIEW" description="View requirements menu"/>
+    <SecurityPermission permissionId="MENU_REQUIREMENTS_CREATE" description="Create requirements"/>
+    <SecurityPermission permissionId="MENU_DATA_EXCHANGE_VIEW" description="View data exchange menu"/>
+
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_HOME_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_CUSTOMERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_CUSTOMERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_SUPPLIERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_SUPPLIERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_USERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_USERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_PRODUCTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_PRODUCTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_FEATURES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_FEATURES_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_CATEGORIES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_CATEGORIES_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_ORDERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_SALES_QUOTES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_SALES_QUOTES_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_PURCHASE_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_PURCHASE_ORDERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_TRANSFER_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_TRANSFER_ORDERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_SHIPMENTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_SHIPMENTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_INVOICES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_ASSETS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_ASSETS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_FACILITIES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_FACILITIES_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_JOBS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_JOBS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_BOMS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_BOMS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_ROUTINGS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_ROUTINGS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_OPERATIONS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_OPERATIONS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_LOTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_LOTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_PICKLISTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_PICKLISTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_CYCLE_COUNT_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_REPLENISHMENT_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_REQUIREMENTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_REQUIREMENTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="SUPER" permissionId="MENU_DATA_EXCHANGE_VIEW"/>
+
+    <!-- Native OFBiz permission bundles behind curated ERP access groups. -->
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="ORDERMGR_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="FACILITY_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="MANUFACTURING_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="ACCOUNTING_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="PARTYMGR_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="CATALOG_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="APP_SUPER_ADMIN" permissionId="SECURITY_ADMIN"/>
+
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="FACILITY_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_ASSETS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_FACILITIES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_SHIPMENTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_CYCLE_COUNT_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_LOTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_PICKLISTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_REPLENISHMENT_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_VIEW" permissionId="MENU_REQUIREMENTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="FACILITY_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="FACILITY_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="FACILITY_UPDATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_ASSETS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_ASSETS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_FACILITIES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_FACILITIES_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_SHIPMENTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_SHIPMENTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_LOTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_LOTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_PICKLISTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_PICKLISTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_CYCLE_COUNT_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_REPLENISHMENT_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_REQUIREMENTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_OPS" permissionId="MENU_REQUIREMENTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_WMS_ADMIN" permissionId="FACILITY_ADMIN"/>
+
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="ORDERMGR_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="PARTYMGR_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="CATALOG_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_PURCHASE_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_SALES_QUOTES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_TRANSFER_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_INVOICES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_CUSTOMERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_SUPPLIERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_VIEW" permissionId="MENU_PRODUCTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="ORDERMGR_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="ORDERMGR_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="ORDERMGR_UPDATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="PARTYMGR_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="PARTYMGR_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="PARTYMGR_UPDATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="CATALOG_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="CATALOG_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="CATALOG_UPDATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_ORDERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_PURCHASE_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_PURCHASE_ORDERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_SALES_QUOTES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_SALES_QUOTES_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_TRANSFER_ORDERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_TRANSFER_ORDERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_CUSTOMERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_CUSTOMERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_SUPPLIERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_SUPPLIERS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_PRODUCTS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_OPS" permissionId="MENU_PRODUCTS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_ADMIN" permissionId="ORDERMGR_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_ADMIN" permissionId="PARTYMGR_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ORDER_ADMIN" permissionId="CATALOG_ADMIN"/>
+
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_VIEW" permissionId="ACCOUNTING_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_VIEW" permissionId="MENU_INVOICES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_VIEW" permissionId="MENU_HOME_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_OPS" permissionId="ACCOUNTING_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_OPS" permissionId="ACCOUNTING_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_OPS" permissionId="ACCOUNTING_UPDATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_OPS" permissionId="MENU_INVOICES_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_OPS" permissionId="MENU_HOME_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_ACCT_ADMIN" permissionId="ACCOUNTING_ADMIN"/>
+
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_VIEW" permissionId="MANUFACTURING_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_VIEW" permissionId="MENU_JOBS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_VIEW" permissionId="MENU_BOMS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_VIEW" permissionId="MENU_ROUTINGS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_VIEW" permissionId="MENU_OPERATIONS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MANUFACTURING_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MANUFACTURING_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MANUFACTURING_UPDATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_JOBS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_JOBS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_BOMS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_BOMS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_ROUTINGS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_ROUTINGS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_OPERATIONS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_OPS" permissionId="MENU_OPERATIONS_CREATE"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_MFG_ADMIN" permissionId="MANUFACTURING_ADMIN"/>
+
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_SECURITY_ADMIN" permissionId="SECURITY_ADMIN"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_SECURITY_ADMIN" permissionId="MENU_USERS_VIEW"/>
+    <SecurityGroupPermission fromDate="2001-05-13 12:00:00.0" groupId="ERP_SECURITY_ADMIN" permissionId="MENU_USERS_CREATE"/>
+
     <!-- ── Email notification templates (admin screen) ── -->
-    <EmailTemplateSetting emailTemplateSettingId="ERP_ORDER_CONFIRM" emailType="PRDS_ODR_CONFIRM"
+    <EmailTemplateSetting emailTemplateSettingId="ERP_ODR_CONFIRM" emailType="PRDS_ODR_CONFIRM"
         description="Order confirmation email" fromAddress="noreply@example.com"
         subject="Order ${orderId} confirmed" contentType="text/html"/>
-    <DataResource dataResourceId="ERP_ORDER_CONFIRM_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
-    <ElectronicText dataResourceId="ERP_ORDER_CONFIRM_BODY"
+    <DataResource dataResourceId="ERP_ODR_CONFIRM_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_ODR_CONFIRM_BODY"
         textData="&lt;p&gt;Dear ${customerName},&lt;/p&gt;&lt;p&gt;Your order ${orderId} has been confirmed. Total: ${orderTotal}.&lt;/p&gt;"/>
-    <DataResource dataResourceId="ERP_ORDER_CONFIRM_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
-    <ElectronicText dataResourceId="ERP_ORDER_CONFIRM_VARS" textData="customerName,orderId,orderTotal"/>
+    <DataResource dataResourceId="ERP_ODR_CONFIRM_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_ODR_CONFIRM_VARS" textData="customerName,orderId,orderTotal"/>
 
-    <EmailTemplateSetting emailTemplateSettingId="ERP_SHIP_CONFIRM" emailType="PRDS_ODR_COMPLETE"
+    <EmailTemplateSetting emailTemplateSettingId="ERP_SHP_CONFIRM" emailType="PRDS_ODR_COMPLETE"
         description="Shipment confirmation email" fromAddress="noreply@example.com"
         subject="Your order ${orderId} has shipped" contentType="text/html"/>
-    <DataResource dataResourceId="ERP_SHIP_CONFIRM_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
-    <ElectronicText dataResourceId="ERP_SHIP_CONFIRM_BODY"
+    <DataResource dataResourceId="ERP_SHP_CONFIRM_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_SHP_CONFIRM_BODY"
         textData="&lt;p&gt;Dear ${customerName},&lt;/p&gt;&lt;p&gt;Shipment ${shipmentId} for order ${orderId} is on its way.&lt;/p&gt;"/>
-    <DataResource dataResourceId="ERP_SHIP_CONFIRM_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
-    <ElectronicText dataResourceId="ERP_SHIP_CONFIRM_VARS" textData="customerName,orderId,shipmentId"/>
+    <DataResource dataResourceId="ERP_SHP_CONFIRM_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_SHP_CONFIRM_VARS" textData="customerName,orderId,shipmentId"/>
 
-    <EmailTemplateSetting emailTemplateSettingId="ERP_INVOICE_NOTICE" emailType="PRDS_ODR_BACKORDER"
+    <EmailTemplateSetting emailTemplateSettingId="ERP_INV_NOTICE" emailType="PRDS_ODR_BACKORDER"
         description="Invoice notification email" fromAddress="billing@example.com"
         subject="Invoice ${invoiceId} is available" contentType="text/html"/>
-    <DataResource dataResourceId="ERP_INVOICE_NOTICE_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
-    <ElectronicText dataResourceId="ERP_INVOICE_NOTICE_BODY"
+    <DataResource dataResourceId="ERP_INV_NOTICE_BODY" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_INV_NOTICE_BODY"
         textData="&lt;p&gt;Dear ${customerName},&lt;/p&gt;&lt;p&gt;Invoice ${invoiceId} for ${invoiceTotal} is ready.&lt;/p&gt;"/>
-    <DataResource dataResourceId="ERP_INVOICE_NOTICE_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
-    <ElectronicText dataResourceId="ERP_INVOICE_NOTICE_VARS" textData="customerName,invoiceId,invoiceTotal"/>
+    <DataResource dataResourceId="ERP_INV_NOTICE_VARS" dataResourceTypeId="ELECTRONIC_TEXT"/>
+    <ElectronicText dataResourceId="ERP_INV_NOTICE_VARS" textData="customerName,invoiceId,invoiceTotal"/>
+
+    <!-- Currency conversions needed when order currency differs from the
+         organization's PartyAcctgPreference base currency: invoice creation
+         (createInvoiceForOrder) calls convertUom and NPEs if no rate exists.
+         Static bootstrap rates — maintain real rates via UomConversionDated. -->
+    <UomConversionDated uomId="INR" uomIdTo="USD" fromDate="2020-01-01 00:00:00.000" conversionFactor="0.012"/>
+    <UomConversionDated uomId="USD" uomIdTo="INR" fromDate="2020-01-01 00:00:00.000" conversionFactor="83.0"/>
+
+    <!-- Support ticket types used by the Angular support module.
+         RF_SUPPORT already exists in OFBiz seed; we add specific sub-types. -->
+    <CustRequestType custRequestTypeId="SUPPORT_BUG"      parentTypeId="RF_SUPPORT" description="Bug Report"       hasTable="N"/>
+    <CustRequestType custRequestTypeId="SUPPORT_FEATURE"  parentTypeId="RF_SUPPORT" description="Feature Request"  hasTable="N"/>
+    <CustRequestType custRequestTypeId="SUPPORT_FEEDBACK" parentTypeId="RF_SUPPORT" description="Feedback"         hasTable="N"/>
+    <CustRequestType custRequestTypeId="SUPPORT_OTHER"    parentTypeId="RF_SUPPORT" description="Other Support"    hasTable="N"/>
+
 </entity-engine-xml>

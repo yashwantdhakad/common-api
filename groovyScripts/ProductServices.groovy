@@ -791,7 +791,7 @@ def getSupplierProductsByParty() {
 def getSupplierProductsByPartyProduct() {
     String partyId = parameters.partyId
     String productId = parameters.productId
-    def sp = EntityQuery.use(delegator).from("SupplierProduct").where("partyId", partyId, "productId", productId).queryFirst()
+    def sp = latestSupplierProduct(partyId, productId)
     Map result = ServiceUtil.returnSuccess()
     if (sp) {
         result.putAll(sp.getAllFields())
@@ -895,6 +895,8 @@ def deleteProductFeatureApplication() {
 
 def getProductsAutocomplete() {
     String query = parameters.query ?: ""
+    String facilityId = normalizeText(parameters.facilityId)
+    String supplierPartyId = normalizeText(parameters.supplierPartyId ?: parameters.partyId)
     def q = EntityQuery.use(delegator).from("Product")
     if (query) {
         q = q.where(
@@ -910,12 +912,21 @@ def getProductsAutocomplete() {
     List list = q.maxRows(limit).queryList() ?: []
     List mappedList = list.collect { p ->
         String typeId = p.inventoryItemTypeId ?: "NON_SERIAL_INV_ITEM"
+        BigDecimal atp = getProductAtp(p.productId as String, facilityId)
+        BigDecimal unitPrice = getProductUnitPrice(p.productId as String)
+        def supplierProduct = supplierPartyId ? latestSupplierProduct(supplierPartyId, p.productId as String) : null
+        BigDecimal supplierLastPrice = supplierProduct?.lastPrice ?: BigDecimal.ZERO
         [
             productId           : p.productId,
             productName         : p.productName ?: p.internalName ?: p.productId,
             internalName        : p.internalName,
             inventoryItemTypeId : typeId,
-            serialized          : typeId == "SERIALIZED_INV_ITEM" ? "Y" : "N"
+            serialized          : typeId == "SERIALIZED_INV_ITEM" ? "Y" : "N",
+            unitPrice           : unitPrice,
+            atpTotal            : atp,
+            availableToPromiseTotal: atp,
+            supplierLastPrice   : supplierLastPrice,
+            lastPrice           : supplierLastPrice
         ]
     }
 
@@ -1202,6 +1213,49 @@ private String normalizeText(Object value) {
     if (!value) return null
     String text = value.toString().trim()
     return text ? text : null
+}
+
+private BigDecimal getProductAtp(String productId, String facilityId) {
+    if (!productId) return BigDecimal.ZERO
+    Map where = [productId: productId]
+    if (facilityId) {
+        where.facilityId = facilityId
+    }
+    List inventoryItems = EntityQuery.use(delegator).from("InventoryItem").where(where).queryList() ?: []
+    return inventoryItems.inject(BigDecimal.ZERO) { BigDecimal total, item ->
+        total.add(item.availableToPromiseTotal ?: BigDecimal.ZERO)
+    }
+}
+
+private BigDecimal getProductUnitPrice(String productId) {
+    if (!productId) return BigDecimal.ZERO
+    List prices = EntityQuery.use(delegator).from("ProductPrice").where("productId", productId).queryList() ?: []
+    List activePrices = org.apache.ofbiz.entity.util.EntityUtil.filterByDate(prices) ?: []
+    def preferred = activePrices.find { it.productPriceTypeId == "DEFAULT_PRICE" && it.productPricePurposeId != "PURCHASE" } ?:
+        activePrices.find { it.productPriceTypeId == "LIST_PRICE" && it.productPricePurposeId != "PURCHASE" } ?:
+        activePrices.find { it.productPriceTypeId == "DEFAULT_PRICE" } ?:
+        activePrices.find { it.productPriceTypeId == "LIST_PRICE" } ?:
+        activePrices.sort { a, b -> (b.fromDate?.time ?: 0L) <=> (a.fromDate?.time ?: 0L) }.find()
+    return preferred?.price ?: BigDecimal.ZERO
+}
+
+private def latestSupplierProduct(String partyId, String productId) {
+    if (!partyId || !productId) return null
+    List supplierProducts = EntityQuery.use(delegator)
+        .from("SupplierProduct")
+        .where("partyId", partyId, "productId", productId)
+        .queryList() ?: []
+    Timestamp now = new Timestamp(System.currentTimeMillis())
+    List activeSupplierProducts = supplierProducts.findAll {
+        (!it.availableFromDate || !it.availableFromDate.after(now)) &&
+            (!it.availableThruDate || it.availableThruDate.after(now))
+    }
+    if (!activeSupplierProducts) {
+        activeSupplierProducts = supplierProducts
+    }
+    return activeSupplierProducts
+        .sort { a, b -> (b.availableFromDate?.time ?: 0L) <=> (a.availableFromDate?.time ?: 0L) }
+        .find()
 }
 
 private String productPriceKey(def price) {

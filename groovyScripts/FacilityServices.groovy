@@ -129,9 +129,30 @@ def createFacility() {
     copyIfPresent(parameters, ctx, "ownerPartyId")
     copyIfPresent(parameters, ctx, "requireInspection")
 
-    Map serviceResult = dispatcher.runSync("createFacility", ctx)
-    if (ServiceUtil.isError(serviceResult)) {
-        return serviceResult
+    Map serviceResult
+    String requestedFacilityId = parameters.facilityId?.toString()?.trim()
+    if (requestedFacilityId) {
+        // Stock createFacility always generates its own sequence id — honor a
+        // caller-supplied id (CSV imports reference facilities by their own ids).
+        def existing = EntityQuery.use(delegator).from("Facility").where("facilityId", requestedFacilityId).queryOne()
+        if (existing) {
+            return ServiceUtil.returnError("Facility already exists: " + requestedFacilityId)
+        }
+        delegator.makeValue("Facility", [
+            facilityId       : requestedFacilityId,
+            facilityTypeId   : ctx.facilityTypeId,
+            facilityName     : ctx.facilityName,
+            description      : ctx.description,
+            ownerPartyId     : ctx.ownerPartyId,
+            requireInspection: ctx.requireInspection,
+            openedDate       : new java.sql.Timestamp(System.currentTimeMillis())
+        ].findAll { it.value != null }).create()
+        serviceResult = [facilityId: requestedFacilityId]
+    } else {
+        serviceResult = dispatcher.runSync("createFacility", ctx)
+        if (ServiceUtil.isError(serviceResult)) {
+            return serviceResult
+        }
     }
 
     Map address = parameters.address instanceof Map ? (Map) parameters.address : [:]
@@ -231,9 +252,26 @@ def createFacilityLocation() {
     copyIfPresent(parameters, ctx, "levelId")
     copyIfPresent(parameters, ctx, "positionId")
 
-    Map serviceResult = dispatcher.runSync("createFacilityLocation", ctx)
-    if (ServiceUtil.isError(serviceResult)) {
-        return serviceResult
+    Map serviceResult
+    String requestedLocationSeqId = parameters.locationSeqId?.toString()?.trim()
+    if (requestedLocationSeqId) {
+        // Stock createFacilityLocation derives its own locationSeqId from the
+        // area/aisle/section fields — honor an explicit id (CSV imports and
+        // clients migrating existing location codes need it preserved).
+        def existing = EntityQuery.use(delegator).from("FacilityLocation")
+            .where("facilityId", ctx.facilityId, "locationSeqId", requestedLocationSeqId).queryOne()
+        if (existing) {
+            return ServiceUtil.returnError("Facility location already exists: " + requestedLocationSeqId)
+        }
+        Map fields = new HashMap(ctx)
+        fields.remove("userLogin")
+        delegator.makeValue("FacilityLocation", fields).create()
+        serviceResult = [facilityId: ctx.facilityId, locationSeqId: requestedLocationSeqId]
+    } else {
+        serviceResult = dispatcher.runSync("createFacilityLocation", ctx)
+        if (ServiceUtil.isError(serviceResult)) {
+            return serviceResult
+        }
     }
 
     Map result = ServiceUtil.returnSuccess()

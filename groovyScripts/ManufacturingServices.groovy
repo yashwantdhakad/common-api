@@ -156,6 +156,7 @@ def getBomDetail() {
             productContentTypeEnumId: pc.productContentTypeId
         ]
     }
+    detail.putAll(buildBomRevisionMetadata(productId, detail.bomTypeId, assocs, contentList))
 
     Map result = ServiceUtil.returnSuccess()
     result.putAll(detail)
@@ -184,6 +185,48 @@ def getProductAssocs() {
         ]
     }
     return result
+}
+
+private Map buildBomRevisionMetadata(String productId, String bomTypeId, List activeAssocs, List activeContentList) {
+    List allAssocs = EntityQuery.use(delegator).from("ProductAssoc")
+        .where("productId", productId, "productAssocTypeId", bomTypeId)
+        .orderBy("fromDate")
+        .queryList() ?: []
+
+    int expiredRevisionEvents = allAssocs.count { it.thruDate != null }
+    Timestamp latestAssocTimestamp = allAssocs
+        .collect { latestTimestamp(it.fromDate, it.thruDate) }
+        .findAll { it != null }
+        .sort { a, b -> b.time <=> a.time }
+        .find()
+    Timestamp latestContentTimestamp = (activeContentList ?: [])
+        .collect { it.fromDate as Timestamp }
+        .findAll { it != null }
+        .sort { a, b -> b.time <=> a.time }
+        .find()
+    Timestamp revisionUpdatedAt = [latestAssocTimestamp, latestContentTimestamp]
+        .findAll { it != null }
+        .sort { a, b -> b.time <=> a.time }
+        .find()
+
+    def latestReasonAssoc = allAssocs
+        .findAll { normalizeText(it.reason) }
+        .sort { a, b -> latestTimestamp(b.fromDate, b.thruDate).time <=> latestTimestamp(a.fromDate, a.thruDate).time }
+        .find()
+
+    [
+        revisionNumber: String.valueOf(Math.max(1, expiredRevisionEvents + 1)),
+        revisionStatus: activeAssocs ? "Active" : (allAssocs ? "Inactive" : "Draft"),
+        revisionUpdatedAt: revisionUpdatedAt ? revisionUpdatedAt.toString() : null,
+        revisionNote: latestReasonAssoc?.reason ?: null,
+        revisionHistoryCount: allAssocs.size()
+    ]
+}
+
+private Timestamp latestTimestamp(Timestamp first, Timestamp second) {
+    if (!first) return second
+    if (!second) return first
+    return first.after(second) ? first : second
 }
 
 def addProductAssoc() {
@@ -239,6 +282,7 @@ def addProductAssoc() {
     }
     copyIfPresent(parameters, ctx, "scrapFactor")
     copyIfPresent(parameters, ctx, "instruction")
+    ctx.reason = normalizeText(parameters.revisionNote ?: parameters.reason) ?: "BOM component added"
 
     Map serviceResult = dispatcher.runSync("createCustomProductAssoc", ctx)
     if (ServiceUtil.isError(serviceResult)) {
@@ -279,51 +323,71 @@ def updateProductAssoc() {
         return ServiceUtil.returnError("ProductAssoc not found for the supplied association key")
     }
 
-    Map ctx = [
+    Timestamp newFromDate = new Timestamp(System.currentTimeMillis())
+    Timestamp newThruDate = null
+    if (parameters.containsKey("thruDate")) {
+        newThruDate = parseTimestamp(parameters.thruDate)
+        if (parameters.thruDate && !newThruDate) {
+            return ServiceUtil.returnError("Invalid thruDate")
+        }
+        if (newThruDate && newThruDate.before(newFromDate)) {
+            return ServiceUtil.returnError("thruDate must be after fromDate")
+        }
+    }
+    Map revisionCtx = [
         productId: matching.productId,
         productIdTo: matching.productIdTo,
         productAssocTypeId: matching.productAssocTypeId,
-        fromDate: matching.fromDate,
+        fromDate: newFromDate,
+        thruDate: newThruDate,
+        quantity: matching.quantity,
+        sequenceNum: matching.sequenceNum,
+        scrapFactor: matching.scrapFactor,
+        instruction: matching.instruction,
+        reason: normalizeText(parameters.revisionNote ?: parameters.reason) ?: "BOM component revised",
         userLogin: parameters.userLogin
-    ]
-    if (parameters.containsKey("thruDate")) {
-        Timestamp thruDate = parseTimestamp(parameters.thruDate)
-        if (parameters.thruDate && !thruDate) {
-            return ServiceUtil.returnError("Invalid thruDate")
-        }
-        if (thruDate && thruDate.before(matching.fromDate)) {
-            return ServiceUtil.returnError("thruDate must be after fromDate")
-        }
-        ctx.thruDate = thruDate
-    }
+    ].findAll { it.value != null }
     if (parameters.quantity != null) {
         BigDecimal quantity = new BigDecimal(parameters.quantity.toString())
         if (quantity <= 0) {
             return ServiceUtil.returnError("quantity must be greater than 0")
         }
-        ctx.quantity = quantity
+        revisionCtx.quantity = quantity
     }
     if (parameters.sequenceNum != null) {
         long sequenceNum = parseNonNegativeLong(parameters.sequenceNum, "sequenceNum")
         if (sequenceNum < 0) {
             return ServiceUtil.returnError("sequenceNum must be zero or greater")
         }
-        ctx.sequenceNum = sequenceNum
+        revisionCtx.sequenceNum = sequenceNum
     }
     if (parameters.scrapFactor != null) {
-        ctx.scrapFactor = new BigDecimal(parameters.scrapFactor.toString())
+        revisionCtx.scrapFactor = new BigDecimal(parameters.scrapFactor.toString())
     }
     if (parameters.containsKey("instruction")) {
-        ctx.instruction = parameters.instruction ?: ""
+        revisionCtx.instruction = parameters.instruction ?: ""
     }
 
-    Map serviceResult = dispatcher.runSync("updateProductAssoc", ctx)
+    Map expireResult = dispatcher.runSync("updateProductAssoc", [
+        productId: matching.productId,
+        productIdTo: matching.productIdTo,
+        productAssocTypeId: matching.productAssocTypeId,
+        fromDate: matching.fromDate,
+        thruDate: newFromDate,
+        reason: "Superseded by BOM revision",
+        userLogin: parameters.userLogin
+    ])
+    if (ServiceUtil.isError(expireResult)) {
+        return expireResult
+    }
+
+    Map serviceResult = dispatcher.runSync("createCustomProductAssoc", revisionCtx)
     if (ServiceUtil.isError(serviceResult)) {
         return serviceResult
     }
 
     Map result = ServiceUtil.returnSuccess()
-    result.id = stableHashId(matching.productId, matching.productIdTo, matching.productAssocTypeId, matching.fromDate)
+    result.id = stableHashId(revisionCtx.productId, revisionCtx.productIdTo, revisionCtx.productAssocTypeId, revisionCtx.fromDate)
     return result
 }
 
@@ -353,6 +417,7 @@ def expireProductAssoc() {
         productAssocTypeId: matching.productAssocTypeId,
         fromDate: matching.fromDate,
         thruDate: new Timestamp(System.currentTimeMillis()),
+        reason: normalizeText(parameters.revisionNote ?: parameters.reason) ?: "BOM component expired",
         userLogin: parameters.userLogin
     ])
     if (ServiceUtil.isError(serviceResult)) {
